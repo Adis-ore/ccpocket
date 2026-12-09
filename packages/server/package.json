@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "tsup src/main.ts --format esm --noExternal @ccpocket/shared --clean",
+    "build": "tsup",
     "dev": "tsx src/main.ts",
     "typecheck": "tsc -p ."
   },
