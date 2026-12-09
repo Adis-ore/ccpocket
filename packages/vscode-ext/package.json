@@ -1,16 +1,32 @@
 {
-  "name": "@ccpocket/vscode-ext",
-  "version": "1.0.0",
-  "description": "",
-  "main": "dist/extension.js",
+  "name": "ccpocket-vscode",
+  "version": "0.1.0",
+  "description": "Reports open folders to the local ccpocket agent so your phone can see them.",
+  "main": "./dist/extension.js",
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js",
-    "typecheck": "tsc -p ."
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --external:bufferutil --external:utf-8-validate --outfile=dist/extension.js",
+    "typecheck": "tsc -p .",
+    "package": "npm run build && mkdir -p ../agent/assets && vsce package --no-dependencies --allow-missing-repository --skip-license --out ../agent/assets/ccpocket.vsix"
   },
   "keywords": [],
-  "type": "module",
+  "type": "commonjs",
   "private": "true",
   "dependencies": {
     "ws": "^8.23.1"
-  }
+  },
+  "displayName": "ccpocket",
+  "publisher": "ccpocket",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ]
 }

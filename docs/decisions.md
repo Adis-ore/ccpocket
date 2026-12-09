@@ -11,3 +11,4 @@
 - Message counters start at Date.now() on each process start so they keep growing across restarts; the agent persists the phone's last counter (replay protection survives restarts).
 - Phone `project.add` only accepts recent/open projects, not arbitrary paths.
 - `git pull` uses `--ff-only` so it can never open an editor or create merge commits on the PC.
+- tweetnacl-util is CommonJS and its named exports fail under native ESM, so shared uses btoa/atob/TextEncoder instead (the dependency stays installed but unused; remove before publishing).

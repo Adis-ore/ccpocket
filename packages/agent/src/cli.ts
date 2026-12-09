@@ -8,6 +8,21 @@ import { ensureDevice } from './setup.js';
 import { loadConfig, loadDevice, loadLocal, saveConfig } from './store.js';
 import { relayHttp } from './relay-client.js';
 import { hookCommand } from './hook-cmd.js';
+import { applyInstall, planInstall, uninstallHooks } from './hooks.js';
+
+async function installHooksInteractive(yes: boolean): Promise<void> {
+  const plan = planInstall();
+  if (!plan.changed) { console.log('Claude Code hooks already installed.'); return; }
+  console.log(`\nccpocket will change ${plan.path}:\n\n${plan.diff}\n`);
+  if (!yes) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const a = (await rl.question('Write this change (a timestamped backup is kept)? [y/N] ')).trim().toLowerCase();
+    rl.close();
+    if (a !== 'y' && a !== 'yes') { console.log('Skipped. Notifications from Claude will not work until hooks are installed.'); return; }
+  }
+  const r = applyInstall(plan);
+  console.log(r.backupPath ? `Done. Backup: ${r.backupPath}` : 'Done.');
+}
 
 const program = new Command(BRAND.command).description('Control your Claude Code projects from your phone').version('0.1.0');
 
@@ -58,6 +73,7 @@ program.command('init').description('Set up this PC and pair a phone')
     const relay = o.relay ?? loadConfig().relayUrl ?? DEFAULT_RELAY;
     const cfg = loadConfig(); cfg.relayUrl = relay; saveConfig(cfg);
     await ensureDevice(relay);
+    await installHooksInteractive(false);
     await ensureRunning();
     await pairFlow();
   });
@@ -113,7 +129,11 @@ devices.command('revoke <id>').action(async (id: string) => {
   console.log('Revoked. The phone is disconnected and cannot unlock again.');
 });
 
-program.command('hook <event>').description('Internal: called by Claude Code hooks').action(async (event: string) => { await hookCommand(event); });
+program.command('hook <event>').description('Internal: called by Claude Code hooks').option('--tag <t>').action(async (event: string) => { await hookCommand(event); });
+
+const hooks = program.command('hooks').description('Show, install or remove the Claude Code hooks');
+hooks.command('install').option('-y, --yes', 'do not ask before writing').action(async (o: { yes?: boolean }) => { await installHooksInteractive(!!o.yes); });
+hooks.command('uninstall').action(() => { console.log(`Hooks: ${uninstallHooks()}`); });
 
 void loadLocal;
 program.parseAsync(process.argv).catch((e) => { console.error((e as Error).message); process.exit(1); });

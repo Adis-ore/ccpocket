@@ -1,5 +1,9 @@
 import nacl from 'tweetnacl';
-import { decodeBase64, encodeBase64, decodeUTF8, encodeUTF8 } from 'tweetnacl-util';
+// Plain btoa/atob/TextEncoder (Node 22+ and browsers): tweetnacl-util is CommonJS and breaks ESM named imports.
+const encodeBase64 = (u: Uint8Array): string => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+const decodeBase64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const decodeUTF8 = (s: string): Uint8Array => new TextEncoder().encode(s);
+const encodeUTF8 = (u: Uint8Array): string => new TextDecoder().decode(u);
 
 export interface KeyPair {
   publicKey: string; // base64url

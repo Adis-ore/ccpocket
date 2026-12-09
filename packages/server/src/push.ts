@@ -19,7 +19,7 @@ export class Pusher {
       }
     }
     this.publicKey = pub;
-    webpush.setVapidDetails(cfg.origin.startsWith('https://') ? cfg.origin : 'https://localhost', pub, priv);
+    webpush.setVapidDetails(cfg.origin.startsWith('https://') ? cfg.origin : 'mailto:admin@ccpocket.invalid', pub, priv);
     this.enabled = true;
   }
 
