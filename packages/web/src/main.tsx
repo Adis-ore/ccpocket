@@ -24,6 +24,14 @@ navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ type?: s
   if (e.data?.type === 'navigate' && e.data.url) { history.pushState({}, '', e.data.url); window.dispatchEvent(new PopStateEvent('popstate')); }
 });
 
+// New service worker took over after an update: reload once so the phone runs the new version.
+let hadController = !!navigator.serviceWorker?.controller;
+navigator.serviceWorker?.addEventListener('controllerchange', () => {
+  if (!hadController) { hadController = true; return; }
+  if (useStore.getState().phase === 'ready') useStore.getState().toast('Updated — close and reopen the app to use the new version.');
+  else location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

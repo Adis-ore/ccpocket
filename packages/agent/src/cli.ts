@@ -12,6 +12,7 @@ import { applyInstall, planInstall, uninstallHooks } from './hooks.js';
 import { runDoctor, printChecks } from './doctor.js';
 import { installAgentService, installExtension, setupLocalRelay, startAgent, startAll, stopAll, tailLogs, uninstallAll } from './lifecycle.js';
 import { controlService } from './svc.js';
+import { applyUpdate, checkUpdate, currentVersion, detectInstall } from './update.js';
 
 async function installHooksInteractive(yes: boolean): Promise<void> {
   const plan = planInstall();
@@ -148,6 +149,18 @@ program.command('doctor').description('Check this PC and say how to fix problems
 program.command('uninstall').description('Remove the service, hooks and VS Code extension; restore your Claude settings')
   .option('--purge', 'also delete ~/.ccpocket (keys and paired phones)').action(async (o: { purge?: boolean }) => { for (const m of await uninstallAll(!!o.purge)) console.log(m); });
 
+program.command('update').description('Get the latest version and restart ccpocket').option('--check', 'only check, do not install').action(async (o: { check?: boolean }) => {
+  const inst = detectInstall();
+  const c = checkUpdate(inst);
+  console.log(`ccpocket ${currentVersion()} (${inst.kind === 'git' ? 'source checkout' : 'npm install'}): ${c.detail}`);
+  if (o.check || c.available === 0) return;
+  const r = applyUpdate(inst);
+  for (const l of r.log) console.log(l);
+  if (!r.ok) { process.exitCode = 1; return; }
+  const cfg = loadConfig(); if (cfg.localRelay) controlService('ccpocket-relay', 'restart');
+  controlService('ccpocket', 'restart');
+  console.log('Updated and restarted. Reload the phone app once to get the new screens (it also refreshes itself).');
+});
 program.command('hook <event>').description('Internal: called by Claude Code hooks').option('--tag <t>').action(async (event: string) => { await hookCommand(event); });
 
 const hooks = program.command('hooks').description('Show, install or remove the Claude Code hooks');

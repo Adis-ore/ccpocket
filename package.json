@@ -1,7 +1,7 @@
 {
   "name": "ccpocket-monorepo",
   "version": "1.0.0",
-  "description": "",
+  "description": "Control Claude Code on your PC from your phone",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
@@ -42,5 +42,14 @@
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Adis-ore/ccpocket.git"
+  },
+  "homepage": "https://github.com/Adis-ore/ccpocket",
+  "bugs": {
+    "url": "https://github.com/Adis-ore/ccpocket/issues"
   }
 }
