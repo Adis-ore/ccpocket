@@ -26,6 +26,8 @@ export async function startStack(): Promise<Stack> {
   const env: NodeJS.ProcessEnv = {
     ...process.env, CCPOCKET_HOME: join(tmp, 'home'), CLAUDE_CONFIG_DIR: join(tmp, 'claude'),
     CCPOCKET_CLAUDE_SETTINGS: join(tmp, 'claude', 'settings.json'), CCPOCKET_CLAUDE_BIN: join(root, 'tools/fake-claude.js'), FAKE_CLAUDE_WORK_MS: '400',
+    // tests must never touch the real systemd / VS Code of the machine they run on
+    CCPOCKET_NO_SERVICE_MANAGER: '1', CCPOCKET_SKIP_EXTENSION: '1', CCPOCKET_SYSTEMD_DIR: join(tmp, 'units'),
   };
   const server = spawn(process.execPath, [join(root, 'packages/server/dist/main.js')], {
     env: { ...env, PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin, RP_ID: 'localhost', DATABASE_PATH: dbPath, WEB_DIST: join(root, 'packages/web/dist'), RATE_LIMIT_SCALE: '100', LOG_LEVEL: 'warn' },

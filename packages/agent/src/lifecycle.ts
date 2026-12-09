@@ -48,6 +48,7 @@ export function installAgentService(localRelay: boolean): string {
 }
 
 export function installExtension(): string {
+  if (process.env.CCPOCKET_SKIP_EXTENSION === '1') return 'VS Code extension step skipped.';
   const vsix = vsixPath();
   if (!existsSync(vsix)) return `VS Code extension file not found (${vsix}); skipped.`;
   try { execFileSync('code', ['--install-extension', vsix, '--force'], { stdio: 'ignore', timeout: 120_000 }); return 'VS Code extension installed (reload open VS Code windows).'; }
@@ -136,7 +137,8 @@ export async function uninstallAll(purge: boolean): Promise<string[]> {
   if (removeService('ccpocket')) out.push('Removed agent service.');
   if (removeService('ccpocket-relay')) out.push('Removed relay service.');
   out.push(`Hooks: ${uninstallHooks()}`);
-  try { execFileSync('code', ['--uninstall-extension', EXT_ID], { stdio: 'ignore', timeout: 60_000 }); out.push('Removed VS Code extension.'); } catch { out.push('VS Code extension: not removed (code command unavailable or not installed).'); }
+  if (process.env.CCPOCKET_SKIP_EXTENSION === '1') out.push('VS Code extension step skipped.');
+  else try { execFileSync('code', ['--uninstall-extension', EXT_ID], { stdio: 'ignore', timeout: 60_000 }); out.push('Removed VS Code extension.'); } catch { out.push('VS Code extension: not removed (code command unavailable or not installed).'); }
   const cfg = loadConfig();
   if (cfg.localRelay) out.push(`Tailscale Serve still publishes the relay. Stop it with: tailscale serve --bg ${cfg.localRelay.port} off   (or: tailscale serve reset)`);
   if (purge) { rmSync(home(), { recursive: true, force: true }); out.push(`Deleted ${home()}.`); }

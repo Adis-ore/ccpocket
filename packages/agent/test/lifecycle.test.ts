@@ -8,6 +8,7 @@ process.env.CCPOCKET_HOME = join(tmp, 'home');
 process.env.CLAUDE_CONFIG_DIR = join(tmp, 'claude');
 process.env.CCPOCKET_CLAUDE_SETTINGS = join(tmp, 'claude', 'settings.json');
 process.env.CCPOCKET_SYSTEMD_DIR = join(tmp, 'units');
+process.env.CCPOCKET_SKIP_EXTENSION = '1';
 process.env.CCPOCKET_CLAUDE_BIN = resolve(__dirname, '../../../tools/fake-claude.js');
 const calls = join(tmp, 'calls.log');
 const bin = join(tmp, 'bin'); mkdirSync(bin, { recursive: true });
