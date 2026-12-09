@@ -45,7 +45,7 @@ export async function startLocalServer(agent: Agent, token: string, onStop: () =
         case 'POST /devices/forget': { const b = z.object({ id: z.string() }).parse(body); agent.forgetPhone(b.id); return send(200, { ok: true }); }
         case 'POST /pair/start': {
           const r = await relayHttp<{ code: string; expiresAt: number }>(agent.device.relayUrl, 'POST', '/api/pair/start', { token: agent.device.token, body: undefined });
-          return send(200, { code: r.code, expiresAt: r.expiresAt, url: buildPairUrl(agent.device.relayUrl, { code: r.code, agentPublicKey: agent.device.publicKey }) });
+          return send(200, { code: r.code, expiresAt: r.expiresAt, url: buildPairUrl(agent.config.publicUrl ?? agent.device.relayUrl, { code: r.code, agentPublicKey: agent.device.publicKey }) });
         }
         case 'GET /pair/pending': {
           // long poll: resolve with the next phone waiting for approval

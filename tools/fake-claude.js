@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+if (process.argv.includes('--version')) { console.log('0.0.0 (Fake Claude Code)'); process.exit(0); }
 const workMs = Number(process.env.FAKE_CLAUDE_WORK_MS ?? 3000);
 const claudeDir = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
 const settingsPath = process.env.CCPOCKET_CLAUDE_SETTINGS ?? join(claudeDir, 'settings.json');

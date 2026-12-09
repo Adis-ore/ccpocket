@@ -9,6 +9,9 @@ import { loadConfig, loadDevice, loadLocal, saveConfig } from './store.js';
 import { relayHttp } from './relay-client.js';
 import { hookCommand } from './hook-cmd.js';
 import { applyInstall, planInstall, uninstallHooks } from './hooks.js';
+import { runDoctor, printChecks } from './doctor.js';
+import { installAgentService, installExtension, setupLocalRelay, startAgent, startAll, stopAll, tailLogs, uninstallAll } from './lifecycle.js';
+import { controlService } from './svc.js';
 
 async function installHooksInteractive(yes: boolean): Promise<void> {
   const plan = planInstall();
@@ -26,16 +29,7 @@ async function installHooksInteractive(yes: boolean): Promise<void> {
 
 const program = new Command(BRAND.command).description('Control your Claude Code projects from your phone').version('0.1.0');
 
-const serviceUp = () => localCall('GET', '/status').then(() => true).catch(() => false);
-
-async function ensureRunning(): Promise<void> {
-  if (await serviceUp()) return;
-  const { spawn } = await import('node:child_process');
-  const child = spawn(process.execPath, [process.argv[1]!, 'run'], { detached: true, stdio: 'ignore' });
-  child.unref();
-  for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); if (await serviceUp()) return; }
-  throw new Error('service did not start; run `ccpocket run` to see the error');
-}
+const ensureRunning = startAgent;
 
 async function pairFlow() {
   const p = await localCall<{ code: string; url: string; expiresAt: number }>('POST', '/pair/start', {});
@@ -67,14 +61,27 @@ program.command('run').description('Run the agent in the foreground (used by the
 });
 
 program.command('init').description('Set up this PC and pair a phone')
-  .option('--relay <url>', 'relay server URL', undefined)
-  .action(async (o: { relay?: string }) => {
+  .option('--local-relay', 'free default: run the relay on this PC and publish it with Tailscale Serve')
+  .option('--origin <url>', 'with --local-relay: your own HTTPS address for the relay instead of Tailscale')
+  .option('--port <n>', 'with --local-relay: relay port on 127.0.0.1', '3000')
+  .option('--relay <url>', 'use an already running relay at this URL')
+  .option('-y, --yes', 'do not ask before editing Claude settings')
+  .action(async (o: { localRelay?: boolean; origin?: string; port: string; relay?: string; yes?: boolean }) => {
     if (Number(process.versions.node.split('.')[0]) < 22) { console.error('Node 22 or newer is required.'); process.exit(1); }
-    const relay = o.relay ?? loadConfig().relayUrl ?? DEFAULT_RELAY;
-    const cfg = loadConfig(); cfg.relayUrl = relay; saveConfig(cfg);
-    await ensureDevice(relay);
-    await installHooksInteractive(false);
-    await ensureRunning();
+    const checks = (await runDoctor()).filter((c) => ['Node.js', 'git', 'claude (Claude Code)'].includes(c.name));
+    if (!printChecks(checks)) { console.error('\nFix the items above, then run `ccpocket init` again.'); process.exit(1); }
+    let relay = o.relay;
+    if (o.localRelay || !o.relay) { // the free local relay is the default path
+      for (const m of await setupLocalRelay({ port: Number(o.port), origin: o.origin })) console.log(m);
+      relay = loadConfig().relayUrl;
+    } else if (o.relay) { const c = loadConfig(); c.relayUrl = o.relay; c.publicUrl = undefined; saveConfig(c); }
+    relay ??= loadConfig().relayUrl;
+    const device = await ensureDevice(relay);
+    await installHooksInteractive(!!o.yes);
+    console.log(installExtension());
+    console.log(installAgentService(!!loadConfig().localRelay));
+    await startAgent();
+    void device;
     await pairFlow();
   });
 
@@ -128,6 +135,18 @@ devices.command('revoke <id>').action(async (id: string) => {
   }
   console.log('Revoked. The phone is disconnected and cannot unlock again.');
 });
+
+program.command('start').description('Start the background service').action(async () => { try { for (const m of await startAll()) console.log(m); } catch (e) { console.error((e as Error).message); process.exit(1); } });
+program.command('stop').description('Stop the background service').action(async () => { for (const m of await stopAll()) console.log(m); });
+program.command('restart').description('Restart the background service').action(async () => {
+  await stopAll();
+  const cfg = loadConfig(); if (cfg.localRelay) controlService('ccpocket-relay', 'restart');
+  try { for (const m of await startAll()) console.log(m); } catch (e) { console.error((e as Error).message); process.exit(1); }
+});
+program.command('logs').description('Show the agent log').option('-n <lines>', 'number of lines', '100').option('-f, --follow', 'keep following').action((o: { n: string; follow?: boolean }) => tailLogs(Number(o.n), !!o.follow));
+program.command('doctor').description('Check this PC and say how to fix problems').action(async () => { const ok = printChecks(await runDoctor()); console.log(ok ? '\nAll required checks passed.' : '\nSome checks failed; follow the arrows (→) above.'); process.exitCode = ok ? 0 : 1; });
+program.command('uninstall').description('Remove the service, hooks and VS Code extension; restore your Claude settings')
+  .option('--purge', 'also delete ~/.ccpocket (keys and paired phones)').action(async (o: { purge?: boolean }) => { for (const m of await uninstallAll(!!o.purge)) console.log(m); });
 
 program.command('hook <event>').description('Internal: called by Claude Code hooks').option('--tag <t>').action(async (event: string) => { await hookCommand(event); });
 

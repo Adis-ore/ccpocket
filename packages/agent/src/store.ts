@@ -19,6 +19,9 @@ function readJson<T>(path: string, schema: z.ZodType<T>): T | null {
 // ---- config.json ----
 export const Config = z.object({
   relayUrl: z.string().default(DEFAULT_RELAY),
+  /** What the phone opens (QR code). Differs from relayUrl in local-relay mode (https://<machine>.<tailnet>.ts.net). */
+  publicUrl: z.string().optional(),
+  localRelay: z.object({ port: z.number(), origin: z.string() }).optional(),
   savedProjects: z.array(z.string()).default([]),
   genericPush: z.boolean().default(false),
 });

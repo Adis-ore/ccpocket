@@ -21,3 +21,7 @@
 - Web push uses VAPID keys generated locally (no paid push service).
 - Known values for local-relay mode (given by the user): machine name `adis`, tailnet HTTPS address https://adis.tail64a645.ts.net (ORIGIN, RP_ID = adis.tail64a645.ts.net). Relay listens on 127.0.0.1:3000 and is published with `tailscale serve --bg 3000`. Tailscale 1.104.7 is running on the PC. All values stay configurable (env / `init --local-relay`). The dev `.env` (gitignored) carries them; `.env.example` stays generic.
 - Service worker is registered with plain navigator.serviceWorker.register: workbox-window's register() never fired in testing. workbox-window stays installed but unused (remove before publishing).
+- Service units capture PATH at install time (systemd user services do not inherit the login shell PATH, so `claude`/`git`/`code` would not be found).
+- `init` runs the free local-relay path unless `--relay <url>` is given. The relay service is installed as a systemd user unit on Linux; on Windows/macOS it is currently started as a detached process (todo).
+- Tailscale Serve (tailnet-only) is used, never Funnel; the phone therefore needs the free Tailscale app.
+- Docker/Caddy files exist but are optional and were not built in this environment.
