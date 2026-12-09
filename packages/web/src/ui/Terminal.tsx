@@ -1,16 +1,17 @@
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { onTerminal, useStore } from '../lib/store';
-import { IconDown, IconSend } from './icons';
+import { IconArrowDown, IconDown, IconEnter, IconLeft, IconRight, IconSend, IconShiftTab, IconUp } from './icons';
 
 // Two rows of six: Esc/Tab/⇧Tab/^C/↑/Enter on top, answers and arrows below.
-const KEYS: { label: string; data: string; cls?: string }[] = [
-  { label: 'Esc', data: '\x1b', cls: 'esc' }, { label: 'Tab', data: '\t' }, { label: '⇧Tab', data: '\x1b[Z' }, { label: 'Ctrl+C', data: '\x03', cls: 'stop' }, { label: '↑', data: '\x1b[A' }, { label: 'Enter', data: '\r' },
-  { label: '1', data: '1' }, { label: '2', data: '2' }, { label: '3', data: '3' }, { label: '←', data: '\x1b[D' }, { label: '↓', data: '\x1b[B' }, { label: '→', data: '\x1b[C' },
+const KEYS: { label: string; data: string; cls?: string; icon?: ReactNode }[] = [
+  { label: 'Esc', data: '\x1b', cls: 'esc' }, { label: 'Tab', data: '\t' }, { label: '⇧Tab', data: '\x1b[Z', icon: <IconShiftTab /> }, { label: 'Ctrl+C', data: '\x03', cls: 'stop' }, { label: '↑', data: '\x1b[A', icon: <IconUp /> }, { label: 'Enter', data: '\r', icon: <IconEnter /> },
+  { label: '1', data: '1' }, { label: '2', data: '2' }, { label: '3', data: '3' }, { label: '←', data: '\x1b[D', icon: <IconLeft /> }, { label: '↓', data: '\x1b[B', icon: <IconArrowDown /> }, { label: '→', data: '\x1b[C', icon: <IconRight /> },
 ];
-const SHORT: Record<string, string> = { 'Ctrl+C': '^C', Enter: '⏎' };
+const SHORT: Record<string, string> = { 'Ctrl+C': '^C' };
 
 /** Drag-to-scroll (with a little inertia) for the terminal; xterm has no touch scrolling of its own. */
 function attachTouchScroll(el: HTMLElement, term: XTerm) {
@@ -91,7 +92,7 @@ export function TerminalTab({ projectId, shared }: { projectId: string; shared: 
       </div>
       <div className="dock">
         <div className="keys" role="toolbar" aria-label="Quick keys">
-          {KEYS.map((k) => <button key={k.label} className={k.cls} aria-label={k.label} onClick={() => void send({ t: 'term.input', projectId, data: k.data })} data-testid={`key-${k.label}`}>{SHORT[k.label] ?? k.label}</button>)}
+          {KEYS.map((k) => <button key={k.label} className={k.cls} aria-label={k.label} onClick={() => void send({ t: 'term.input', projectId, data: k.data })} data-testid={`key-${k.label}`}>{k.icon ?? SHORT[k.label] ?? k.label}</button>)}
         </div>
         <div className="composer">
           <textarea ref={area} rows={1} placeholder="Message Claude…" value={text} onChange={(e) => setText(e.target.value)} data-testid="prompt" />

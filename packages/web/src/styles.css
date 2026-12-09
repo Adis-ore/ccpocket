@@ -121,3 +121,12 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px #8b7cff33; }
 h2 { color: var(--accent2); }
 a { color: var(--accent2); }
 .bar.warn { background: #f0c15a; }
+
+/* prompt composer */
+.dock { background: linear-gradient(180deg, transparent, #05060a 30%); padding-top: 10px; }
+.composer { position: relative; gap: 0; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); border-radius: 26px; padding: 6px 6px 6px 6px; box-shadow: 0 8px 24px #0006, 0 1px 0 #ffffff10 inset; transition: border-color .15s, box-shadow .15s; }
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #8b7cff33, 0 8px 24px #0006; }
+.composer textarea { border: 0; background: transparent; box-shadow: none !important; min-height: 44px; padding: 11px 12px 11px 14px; font-size: 1rem; }
+.composer button { width: 44px; height: 44px; }
+.composer button:disabled { background: var(--panel2); color: var(--dim); box-shadow: none; opacity: 1; }
+.keys button svg { display: block; }

@@ -503,7 +503,7 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
   // ---- static PWA ----
   const dist = cfg.webDist ?? resolve(import.meta.dirname ?? '.', '../../web/dist');
   if (existsSync(dist)) {
-    await fastify.register(fastifyStatic, { root: dist, wildcard: false });
+    await fastify.register(fastifyStatic, { root: dist });
     fastify.setNotFoundHandler((req, reply) => {
       if (req.method === 'GET' && !req.url.startsWith('/api/') && !req.url.startsWith('/ws/')) return reply.sendFile('index.html');
       return reply.code(404).send({ error: 'not found' });

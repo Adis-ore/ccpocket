@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GitStatus } from '@ccpocket/shared';
+import { IconBranch } from './icons';
 import { newReqId, useStore } from '../lib/store';
 
 export function ChangesTab({ projectId }: { projectId: string }) {
@@ -27,7 +28,7 @@ export function ChangesTab({ projectId }: { projectId: string }) {
   if (!g) return <p className="dim">Loading…</p>;
   return (
     <div className="stack">
-      <div className="row between"><b data-testid="branch">⎇ {g.branch ?? '(detached)'}</b><span className="dim small">{g.ahead ? `↑${g.ahead} ` : ''}{g.behind ? `↓${g.behind}` : ''}</span></div>
+      <div className="row between"><b data-testid="branch" className="row nowrap"><IconBranch /> {g.branch ?? '(detached)'}</b><span className="dim small">{g.ahead ? `↑${g.ahead} ` : ''}{g.behind ? `↓${g.behind}` : ''}</span></div>
       {g.branches.length > 1 && <select value={g.branch ?? ''} onChange={(e) => void run({ t: 'git.checkout', reqId: newReqId(), projectId, branch: e.target.value })} aria-label="Branch">{g.branches.map((b) => <option key={b}>{b}</option>)}</select>}
       <div>{g.files.length === 0 ? <p className="dim">No changes.</p> : g.files.map((f) => <div className="file" key={f.path}><b>{f.index === '?' ? '??' : `${f.index}${f.worktree}`.replace(/\./g, ' ')}</b><span>{f.path}</span></div>)}</div>
       {g.diffStat && <pre className="out">{g.diffStat}</pre>}
