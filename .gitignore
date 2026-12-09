@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.ccpocket/
+*.vsix
+test-results
+playwright-report
