@@ -1,1 +1,119 @@
-console.log('ccpocket');
+import { Command } from 'commander';
+import { createInterface } from 'node:readline/promises';
+import qr from 'qrcode-terminal';
+import { BRAND, DEFAULT_RELAY } from './brand.js';
+import { localCall } from './local-client.js';
+import { runService } from './service.js';
+import { ensureDevice } from './setup.js';
+import { loadConfig, loadDevice, loadLocal, saveConfig } from './store.js';
+import { relayHttp } from './relay-client.js';
+import { hookCommand } from './hook-cmd.js';
+
+const program = new Command(BRAND.command).description('Control your Claude Code projects from your phone').version('0.1.0');
+
+const serviceUp = () => localCall('GET', '/status').then(() => true).catch(() => false);
+
+async function ensureRunning(): Promise<void> {
+  if (await serviceUp()) return;
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, [process.argv[1]!, 'run'], { detached: true, stdio: 'ignore' });
+  child.unref();
+  for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); if (await serviceUp()) return; }
+  throw new Error('service did not start; run `ccpocket run` to see the error');
+}
+
+async function pairFlow() {
+  const p = await localCall<{ code: string; url: string; expiresAt: number }>('POST', '/pair/start', {});
+  console.log('\nScan this QR code with your phone camera (valid 5 minutes):\n');
+  qr.generate(p.url, { small: true });
+  console.log(`\n${p.url}\nPairing code: ${p.code}\n\nWaiting for your phone...`);
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const deadline = Date.now() + 5 * 60_000 + 60_000;
+  try {
+    while (Date.now() < deadline) {
+      const r = await localCall<{ pending: { pairingId: string; phoneName: string; code: string } | null }>('GET', '/pair/pending?wait=25', undefined, 40_000);
+      if (!r.pending) continue;
+      const a = (await rl.question(`Approve phone "${r.pending.phoneName}"? Code ${r.pending.code} [y/N] `)).trim().toLowerCase();
+      const approve = a === 'y' || a === 'yes';
+      await localCall('POST', '/pair/decide', { pairingId: r.pending.pairingId, approve });
+      console.log(approve ? 'Phone paired.' : 'Denied.');
+      return;
+    }
+    console.log('Pairing code expired. Run `ccpocket pair` again.');
+  } finally { rl.close(); }
+}
+
+program.command('run').description('Run the agent in the foreground (used by the system service)').action(async () => {
+  try {
+    const { stop } = await runService();
+    process.on('SIGINT', () => void stop().then(() => process.exit(0)));
+    process.on('SIGTERM', () => void stop().then(() => process.exit(0)));
+  } catch (e) { console.error((e as Error).message); process.exit(1); }
+});
+
+program.command('init').description('Set up this PC and pair a phone')
+  .option('--relay <url>', 'relay server URL', undefined)
+  .action(async (o: { relay?: string }) => {
+    if (Number(process.versions.node.split('.')[0]) < 22) { console.error('Node 22 or newer is required.'); process.exit(1); }
+    const relay = o.relay ?? loadConfig().relayUrl ?? DEFAULT_RELAY;
+    const cfg = loadConfig(); cfg.relayUrl = relay; saveConfig(cfg);
+    await ensureDevice(relay);
+    await ensureRunning();
+    await pairFlow();
+  });
+
+program.command('pair').description('Show a QR code to link another phone').action(async () => {
+  if (!loadDevice()) { console.error('Run `ccpocket init` first.'); process.exit(1); }
+  await ensureRunning();
+  await pairFlow();
+});
+
+program.command('status').description('Show service state, relay connection, projects and phones').action(async () => {
+  if (!loadDevice()) { console.log('Not set up. Run `ccpocket init`.'); return; }
+  try {
+    const s = await localCall<{ name: string; relayUrl: string; relayConnected: boolean; projects: { name: string; path: string; status: string; open: boolean }[]; phones: { name: string; online: boolean; id: string }[] }>('GET', '/status');
+    console.log(`Service:  running (${s.name})\nRelay:    ${s.relayUrl} — ${s.relayConnected ? 'connected' : 'NOT connected'}`);
+    console.log(`Projects: ${s.projects.length}`); for (const p of s.projects) console.log(`  ${p.status.padEnd(9)} ${p.name}  ${p.path}${p.open ? '  (open in VS Code)' : ''}`);
+    console.log(`Phones:   ${s.phones.length}`); for (const p of s.phones) console.log(`  ${p.online ? 'online ' : 'offline'} ${p.name}  [${p.id}]`);
+  } catch { console.log('Service: NOT running. Start it with `ccpocket start`.'); process.exitCode = 1; }
+});
+
+const projects = program.command('projects').description('List detected projects; add/remove saved ones');
+projects.action(async () => {
+  try { const r = await localCall<{ projects: { name: string; path: string; status: string }[]; recent: { path: string }[] }>('GET', '/projects');
+    for (const p of r.projects) console.log(`${p.status.padEnd(9)} ${p.path}`);
+    if (r.recent.length) { console.log('\nRecent (add with `ccpocket projects add <path>`):'); for (const p of r.recent) console.log(`  ${p.path}`); }
+  } catch { console.log('Service not running; saved projects:'); for (const p of loadConfig().savedProjects) console.log(`  ${p}`); }
+});
+projects.command('add <path>').action(async (path: string) => {
+  const { resolve } = await import('node:path');
+  try { const r = await localCall<{ ok: boolean; error?: string }>('POST', '/projects/add', { path: resolve(path) }); console.log(r.ok ? 'Added.' : r.error); }
+  catch { const c = loadConfig(); const p = resolve(path); if (!c.savedProjects.includes(p)) c.savedProjects.push(p); saveConfig(c); console.log('Added (service not running).'); }
+});
+projects.command('remove <path>').action(async (path: string) => {
+  const { resolve } = await import('node:path');
+  try { const r = await localCall<{ ok: boolean }>('POST', '/projects/remove', { path: resolve(path) }); console.log(r.ok ? 'Removed.' : 'Not a saved project.'); }
+  catch { const c = loadConfig(); c.savedProjects = c.savedProjects.filter((p) => p !== resolve(path)); saveConfig(c); console.log('Removed (service not running).'); }
+});
+
+const devices = program.command('devices').description('List paired phones');
+devices.action(async () => {
+  const d = loadDevice(); if (!d) { console.log('Not set up.'); return; }
+  try { const r = await relayHttp<{ phones: { id: string; name: string; online: boolean; lastSeen: number | null }[] }>(d.relayUrl, 'GET', '/api/agent/phones', { token: d.token });
+    if (!r.phones.length) console.log('No paired phones.');
+    for (const p of r.phones) console.log(`${p.online ? 'online ' : 'offline'} ${p.name}  [${p.id}]  last seen ${p.lastSeen ? new Date(p.lastSeen).toLocaleString() : 'never'}`);
+  } catch (e) { console.error(`Could not reach relay: ${(e as Error).message}`); process.exitCode = 1; }
+});
+devices.command('revoke <id>').action(async (id: string) => {
+  const d = loadDevice(); if (!d) { console.log('Not set up.'); return; }
+  try { await relayHttp(d.relayUrl, 'DELETE', `/api/agent/phones/${encodeURIComponent(id)}`, { token: d.token }); } catch (e) { console.error(`Relay: ${(e as Error).message}`); process.exitCode = 1; return; }
+  try { await localCall('POST', '/devices/forget', { id }); } catch {
+    const { saveDevice } = await import('./store.js'); d.phones = d.phones.filter((p) => p.id !== id); saveDevice(d);
+  }
+  console.log('Revoked. The phone is disconnected and cannot unlock again.');
+});
+
+program.command('hook <event>').description('Internal: called by Claude Code hooks').action(async (event: string) => { await hookCommand(event); });
+
+void loadLocal;
+program.parseAsync(process.argv).catch((e) => { console.error((e as Error).message); process.exit(1); });
