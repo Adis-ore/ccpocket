@@ -19,8 +19,8 @@ const ORIGINAL = JSON.stringify({
 describe('hooks merge', () => {
   it('adds ours next to the user hooks and is idempotent', () => {
     const base = JSON.parse(ORIGINAL);
-    const once = H.addOurHooks(base, cmd);
-    const twice = H.addOurHooks(once, cmd);
+    const once = H.addOurHooks(base, cmd) as { hooks: Record<string, unknown[]>; model: string };
+    const twice = H.addOurHooks(once as never, cmd);
     expect(twice).toEqual(once);
     expect(once.hooks.Stop).toHaveLength(2);
     expect(once.hooks.Notification).toHaveLength(1);

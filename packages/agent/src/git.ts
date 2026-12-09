@@ -52,7 +52,16 @@ export async function commit(cwd: string, message: string, addAll: boolean): Pro
   if (addAll) { const a = await git(cwd, ['add', '-A']); if (!a.ok) return a; }
   return git(cwd, ['commit', '-m', message]);
 }
-export const push = (cwd: string) => git(cwd, ['push'], 120_000);
+/** Plain push; on a branch with no upstream, publish it with -u (never forced). */
+export async function push(cwd: string): Promise<GitResult> {
+  const up = await git(cwd, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], 10_000);
+  if (up.ok) return git(cwd, ['push'], 120_000);
+  const [br, remotes] = await Promise.all([git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'], 10_000), git(cwd, ['remote'], 10_000)]);
+  const branch = br.out.trim(); const list = remotes.out.split('\n').map((r) => r.trim()).filter(Boolean);
+  const remote = list.includes('origin') ? 'origin' : list[0];
+  if (!br.ok || !branch || branch === 'HEAD' || !remote) return git(cwd, ['push'], 120_000); // let git explain
+  return git(cwd, ['push', '-u', remote, branch], 120_000);
+}
 // fast-forward only: never creates a merge commit or opens an editor on the user's PC.
 export const pull = (cwd: string) => git(cwd, ['pull', '--ff-only'], 120_000);
 export async function checkout(cwd: string, branch: string): Promise<GitResult> {

@@ -1,0 +1,3 @@
+- [ ] M8: `init --local-relay` (start bundled relay service on 127.0.0.1, `tailscale serve`, publicUrl), `doctor` tailscale checks, relay as a second service unit.
+- [ ] init should install the app into a stable path (~/.ccpocket/app) so hook/service paths survive `npx` cache cleaning (needs a published package).
+- [ ] Windows: claude is a .cmd shim; terminal spawn uses `cmd.exe /c`; untested on Windows.
