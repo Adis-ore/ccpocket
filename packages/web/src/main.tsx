@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { Workbox } from 'workbox-window';
 import './styles.css';
 import { Shell } from './ui/Shell';
 import { Landing } from './ui/Landing';
@@ -9,12 +8,19 @@ import { Pair } from './ui/Pair';
 import { Projects } from './ui/Projects';
 import { ProjectView } from './ui/ProjectView';
 import { Settings, applyTheme } from './ui/Settings';
+import { useStore } from './lib/store';
 
 try { applyTheme(localStorage.getItem('ccp.theme') ?? 'dark'); } catch { applyTheme('dark'); }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) new Workbox('/sw.js').register().catch(() => undefined);
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
 // Tapping a notification while the app is open: the service worker asks us to navigate.
-navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ type?: string; url?: string }>) => {
+navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ type?: string; url?: string; projectId?: string }>) => {
+  if (e.data?.type === 'push-check') {
+    // only an unlocked app that is showing this project counts as "on screen"
+    const onScreen = useStore.getState().phase === 'ready' && !!e.data.projectId && location.pathname.startsWith(`/app/p/${e.data.projectId}`);
+    e.ports[0]?.postMessage({ onScreen });
+    return;
+  }
   if (e.data?.type === 'navigate' && e.data.url) { history.pushState({}, '', e.data.url); window.dispatchEvent(new PopStateEvent('popstate')); }
 });
 

@@ -20,3 +20,4 @@
 - VPS, Docker, Caddy and cloudflared are optional/later paths only; no dependency may need a paid plan or credit card.
 - Web push uses VAPID keys generated locally (no paid push service).
 - Known values for local-relay mode (given by the user): machine name `adis`, tailnet HTTPS address https://adis.tail64a645.ts.net (ORIGIN, RP_ID = adis.tail64a645.ts.net). Relay listens on 127.0.0.1:3000 and is published with `tailscale serve --bg 3000`. Tailscale 1.104.7 is running on the PC. All values stay configurable (env / `init --local-relay`). The dev `.env` (gitignored) carries them; `.env.example` stays generic.
+- Service worker is registered with plain navigator.serviceWorker.register: workbox-window's register() never fired in testing. workbox-window stays installed but unused (remove before publishing).
