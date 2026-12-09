@@ -130,3 +130,19 @@ a { color: var(--accent2); }
 .composer button { width: 44px; height: 44px; }
 .composer button:disabled { background: var(--panel2); color: var(--dim); box-shadow: none; opacity: 1; }
 .keys button svg { display: block; }
+
+/* lock badge: quiet glass tile instead of a filled gradient */
+.badge { background: var(--panel); color: var(--accent); border: 1px solid var(--line); box-shadow: 0 0 0 6px #8b7cff0f, 0 12px 32px #0006; position: relative; }
+.lock .badge::after { content: ''; position: absolute; inset: -6px; border-radius: 26px; border: 1px solid #8b7cff40; animation: ring 2.8s ease-out infinite; }
+@keyframes ring { from { transform: scale(.92); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+
+/* home page motion */
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.head, .page > .stack > *, main.page.stack > *, .page > h2 { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
+.page > .stack > :nth-child(1), main.page.stack > :nth-child(1) { animation-delay: .04s; } .page > .stack > :nth-child(2), main.page.stack > :nth-child(2) { animation-delay: .09s; }
+.page > .stack > :nth-child(3), main.page.stack > :nth-child(3) { animation-delay: .14s; } .page > .stack > :nth-child(4), main.page.stack > :nth-child(4) { animation-delay: .19s; }
+.page > .stack > :nth-child(n+5), main.page.stack > :nth-child(n+5) { animation-delay: .24s; }
+a.card { transition: transform .15s, border-color .2s, box-shadow .2s; } a.card:active { transform: scale(.985); }
+@media (hover: hover) { a.card:hover { transform: translateY(-2px); border-color: #8b7cff66; } }
+.chip.finished::before { animation: pop .5s ease-out; } @keyframes pop { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: none; } }
+.head button.icon svg, .head .btn.icon svg { transition: transform .25s; } .head .btn.icon:active svg { transform: rotate(60deg); }
