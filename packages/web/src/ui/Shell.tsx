@@ -26,16 +26,19 @@ export function Shell() {
   // Re-render every 5 s so the "PC offline" label can appear after 40 s without other events.
   useEffect(() => { const t = setInterval(() => useStore.setState((s) => ({ linkState: { ...s.linkState } })), 5000); return () => clearInterval(t); }, []);
 
-  // Auto-lock: inactivity, and whenever the app goes to the background.
+  // Auto-lock after the chosen idle time. Time spent in the background counts too: browsers pause timers
+  // while the app is hidden, so on return we compare against the last activity instead of trusting the timer.
   useEffect(() => {
     if (phase !== 'ready') return;
+    let last = Date.now();
     let t = window.setTimeout(lock, autoLockMs());
-    const reset = () => { clearTimeout(t); t = window.setTimeout(lock, autoLockMs()); };
-    const hidden = () => { if (document.visibilityState === 'hidden') lock(); };
+    const arm = () => { clearTimeout(t); t = window.setTimeout(lock, Math.max(0, autoLockMs() - (Date.now() - last))); };
+    const touch = () => { last = Date.now(); arm(); };
+    const visible = () => { if (document.visibilityState === 'visible') { if (Date.now() - last >= autoLockMs()) lock(); else arm(); } };
     const evs = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
-    evs.forEach((e) => window.addEventListener(e, reset, { passive: true }));
-    document.addEventListener('visibilitychange', hidden);
-    return () => { clearTimeout(t); evs.forEach((e) => window.removeEventListener(e, reset)); document.removeEventListener('visibilitychange', hidden); };
+    evs.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    document.addEventListener('visibilitychange', visible);
+    return () => { clearTimeout(t); evs.forEach((e) => window.removeEventListener(e, touch)); document.removeEventListener('visibilitychange', visible); };
   }, [phase, lock]);
 
   if (phase === 'boot' || phase === 'unpaired') return null;

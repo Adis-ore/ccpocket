@@ -14,10 +14,18 @@ const KEYS: { label: string; data: string; cls?: string; icon?: ReactNode }[] = 
 const SHORT: Record<string, string> = { 'Ctrl+C': '^C' };
 
 /** Drag-to-scroll (with a little inertia) for the terminal; xterm has no touch scrolling of its own. */
-function attachTouchScroll(el: HTMLElement, term: XTerm) {
+function attachTouchScroll(el: HTMLElement, term: XTerm, wheel: (up: boolean) => void) {
   let y = 0, last = 0, v = 0, raf = 0, rest = 0;
   const lineH = () => (el.clientHeight / Math.max(1, term.rows)) || 16;
-  const scroll = (dy: number) => { rest += dy / lineH(); const n = Math.trunc(rest); if (n) { term.scrollLines(-n); rest -= n; } };
+  const scroll = (dy: number) => {
+    rest += dy / lineH(); const n = Math.trunc(rest);
+    if (!n) return;
+    rest -= n;
+    // Full-screen apps (alternate buffer) keep no scrollback here; they scroll themselves when sent mouse-wheel events.
+    if (term.buffer.active.type === 'alternate' && term.modes.mouseTrackingMode !== 'none') { for (let i = 0; i < Math.min(Math.abs(n), 6); i++) wheel(n > 0); }
+    else term.scrollLines(-n);
+  };
+  const stop = () => { cancelAnimationFrame(raf); };
   const down = (e: TouchEvent) => { cancelAnimationFrame(raf); y = e.touches[0]!.clientY; last = e.timeStamp; v = 0; rest = 0; };
   const move = (e: TouchEvent) => {
     e.preventDefault();
@@ -32,13 +40,14 @@ function attachTouchScroll(el: HTMLElement, term: XTerm) {
   el.addEventListener('touchstart', down, { passive: true });
   el.addEventListener('touchmove', move, { passive: false });
   el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
-  return () => { cancelAnimationFrame(raf); el.removeEventListener('touchstart', down); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', up); el.removeEventListener('touchcancel', up); };
+  return { stop, detach: () => { cancelAnimationFrame(raf); el.removeEventListener('touchstart', down); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', up); el.removeEventListener('touchcancel', up); } };
 }
 
 export function TerminalTab({ projectId, shared }: { projectId: string; shared: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const stopRef = useRef<() => void>(() => undefined);
   const send = useStore((s) => s.send);
   const online = useStore((s) => s.linkState.agentOnline && s.linkState.ws === 'open');
   const [text, setText] = useState('');
@@ -54,7 +63,8 @@ export function TerminalTab({ projectId, shared }: { projectId: string; shared: 
     termRef.current = term;
     const sync = () => { const b = term.buffer.active; el.dataset.scrollY = String(b.viewportY); setAway(b.viewportY < b.baseY); };
     const sub = term.onScroll(sync); const sub2 = term.onWriteParsed(sync);
-    const detach = attachTouchScroll(el, term);
+    const ts = attachTouchScroll(el, term, (up) => void send({ t: 'term.input', projectId, data: up ? '\x1b[<64;1;1M' : '\x1b[<65;1;1M' }));
+    const detach = ts.detach; stopRef.current = ts.stop;
     const off = onTerminal(projectId, (e) => {
       if (e.kind === 'replay') { term.reset(); term.write(e.data); setEnded(false); }
       else if (e.kind === 'data') term.write(e.data);
@@ -87,7 +97,7 @@ export function TerminalTab({ projectId, shared }: { projectId: string; shared: 
       {shared && <div className="warnbox" data-testid="shared-warning">This session may also be active in VS Code. Both can type, so outputs may interleave.</div>}
       <div className="term-wrap">
         <div ref={host} className="term-host" data-testid="terminal" />
-        {away && <button className="term-latest" onClick={() => termRef.current?.scrollToBottom()} data-testid="latest"><IconDown /> Latest</button>}
+        {away && <button className="term-latest" onClick={() => { stopRef.current(); termRef.current?.scrollToBottom(); }} data-testid="latest"><IconDown /> Latest</button>}
         {ended && <button className="term-latest" style={{ left: 10, right: 'auto' }} onClick={() => void send({ t: 'term.open', projectId, cols: termRef.current?.cols ?? 80, rows: termRef.current?.rows ?? 24 })}>Restart Claude</button>}
       </div>
       <div className="dock">
