@@ -184,11 +184,10 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     const b = parse(z.object({ code: z.string().regex(/^[A-Za-z0-9]{6,16}$/) }), req.body);
     const { agent } = openPairing(b.code.toUpperCase());
     const userId = agent.user_id ?? rand(16);
-    const existing = agent.user_id ? db.passkeysOfUser(agent.user_id) : [];
     const options = await generateRegistrationOptions({
       rpName: 'ccpocket', rpID: cfg.rpId, userName: 'ccpocket', userDisplayName: 'ccpocket',
       userID: utf8(userId), attestationType: 'none',
-      excludeCredentials: existing.map((k) => ({ id: k.id })),
+      // No excludeCredentials: re-linking a phone that still holds an older passkey must work. A second passkey is harmless; linking is gated by the PC approval, not by the passkey.
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     });
     const challengeId = putChallenge(options.challenge, { userId, code: b.code.toUpperCase() });

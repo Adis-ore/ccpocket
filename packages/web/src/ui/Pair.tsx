@@ -54,7 +54,7 @@ export function Pair() {
       throw new Error('Timed out waiting for the PC.');
     } catch (e) {
       setStep('intro');
-      setErr(e instanceof Error && e.name === 'NotAllowedError' ? 'Passkey creation was cancelled.' : (e as Error).message);
+      setErr(e instanceof Error && e.name === 'NotAllowedError' ? 'Passkey creation was cancelled.' : e instanceof Error && e.name === 'InvalidStateError' ? 'This phone already has a passkey for this PC. Reload this page and try again.' : (e as Error).message);
     }
     setBusy(false);
   };
