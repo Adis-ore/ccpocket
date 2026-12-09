@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useStore, newReqId } from '../lib/store';
 import type { ProjectInfo } from '@ccpocket/shared';
+import { IconBranch, IconChevron, IconGear, IconLock } from './icons';
 
 const ORDER: Record<ProjectInfo['status'], number> = { 'needs-you': 0, working: 1, finished: 2, idle: 3, offline: 4 };
 const LABEL: Record<ProjectInfo['status'], string> = { 'needs-you': 'needs you', working: 'working', finished: 'finished', idle: 'idle', offline: 'offline' };
@@ -20,28 +21,30 @@ export function Projects() {
   };
   void send;
   return (
-    <main className="page stack">
-      <div className="row between">
+    <main className="page">
+      <div className="head">
         <div><h1>Projects</h1><div className="dim small">on {agentName}</div></div>
-        <div className="row"><Link className="btn" to="/app/settings" aria-label="Settings">Settings</Link><button onClick={lock} data-testid="lock-now">Lock</button></div>
+        <div className="row nowrap"><Link className="btn icon" to="/app/settings" aria-label="Settings"><IconGear /></Link><button className="icon" onClick={lock} aria-label="Lock" data-testid="lock-now"><IconLock /></button></div>
       </div>
-      {sorted.length === 0 && <p className="dim" data-testid="no-projects">No projects yet. Open a folder in VS Code on your PC, or add a recent one below.</p>}
-      {sorted.map((p) => (
-        <Link key={p.id} to={`/app/p/${p.id}`} className="card" data-testid="project-card">
-          <div className="row between"><b>{p.name}</b><span className={`chip ${p.status}`} data-testid="status">{LABEL[p.status]}</span></div>
-          <div className="dim small mono">{shortPath(p.path)}</div>
-          <div className="dim small">{ago(p.lastActivity)}{p.branch ? ` · ⎇ ${p.branch}` : ''}{p.changed ? ` · ${p.changed} changed` : ''}</div>
-        </Link>
-      ))}
-      {recent.length > 0 && <>
-        <h2>Recent projects</h2>
-        {recent.map((r) => (
-          <div key={r.path} className="card row between">
-            <div className="grow"><b>{r.name}</b><div className="dim small mono">{shortPath(r.path)}</div><div className="dim small">{ago(r.lastActivity)}</div></div>
-            <button onClick={() => void add(r.path)} data-testid="add-recent">Add</button>
-          </div>
+      <div className="stack">
+        {sorted.length === 0 && <div className="card empty" data-testid="no-projects"><b>No projects yet</b><p className="small">Open a folder in VS Code on your PC, or add a recent one below.</p></div>}
+        {sorted.map((p) => (
+          <Link key={p.id} to={`/app/p/${p.id}`} className={`card proj ${p.status}`} data-testid="project-card">
+            <div className="row between nowrap"><b style={{ fontSize: '1.05rem' }}>{p.name}</b><span className={`chip ${p.status}`} data-testid="status">{LABEL[p.status]}</span></div>
+            <div className="dim small mono">{shortPath(p.path)}</div>
+            <div className="meta"><span>{ago(p.lastActivity)}</span>{p.branch && <span><IconBranch /> {p.branch}</span>}{p.changed ? <span>{p.changed} changed</span> : null}<span style={{ marginLeft: 'auto' }}><IconChevron /></span></div>
+          </Link>
         ))}
-      </>}
+        {recent.length > 0 && <>
+          <h2>Recent projects</h2>
+          {recent.map((r) => (
+            <div key={r.path} className="card row between nowrap">
+              <div className="grow"><b>{r.name}</b><div className="dim small mono">{shortPath(r.path)}</div><div className="dim small">{ago(r.lastActivity)}</div></div>
+              <button onClick={() => void add(r.path)} data-testid="add-recent">Add</button>
+            </div>
+          ))}
+        </>}
+      </div>
     </main>
   );
 }

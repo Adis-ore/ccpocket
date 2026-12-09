@@ -41,11 +41,11 @@ export function Shell() {
   if (phase === 'boot' || phase === 'unpaired') return null;
   if (phase === 'locked') return <Unlock />;
   return (
-    <>
+    <div className="app">
       <ConnectionBar />
       {banner && <Link className="banner" to={`/app/p/${banner.projectId}?tab=terminal`} onClick={() => setBanner(null)} data-testid="banner">{banner.text}</Link>}
-      <Outlet />
+      <div className="app-main"><Outlet /></div>
       <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}</div>
-    </>
+    </div>
   );
 }

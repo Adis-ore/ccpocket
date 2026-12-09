@@ -62,7 +62,7 @@ export function Pair() {
   if (!link) return <main className="page"><h1>Invalid link</h1><p>Scan the QR code shown by <span className="mono">ccpocket pair</span> on your PC.</p></main>;
   return (
     <main className="page stack">
-      <h1>Link this phone</h1>
+      <h1 style={{ fontSize: '1.6rem' }}>Link this phone</h1>
       {step === 'intro' && <>
         <p>You are linking this phone to <b>your PC</b> so you can watch and control Claude Code from here. Everything is end-to-end encrypted: the relay server only forwards scrambled data.</p>
         <p className="dim small">Next your phone asks for your fingerprint or face to create a passkey. The passkey is your account; there is no email or password.</p>

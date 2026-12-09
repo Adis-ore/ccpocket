@@ -11,7 +11,7 @@ export function Landing() {
   return (
     <main className="page stack" data-testid="landing">
       <header>
-        <h1 style={{ fontSize: '1.8rem' }}>ccpocket</h1>
+        <h1 style={{ fontSize: '2.1rem' }}>ccpocket</h1>
         <p style={{ fontSize: '1.1rem' }}>Keep your Claude Code projects moving from your phone.</p>
         <p className="dim">Watch every VS Code project open on your PC, answer Claude's questions, review git changes, commit and push, and get a notification the moment Claude finishes — then sign off from the couch.</p>
       </header>

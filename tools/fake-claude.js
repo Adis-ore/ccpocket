@@ -34,7 +34,9 @@ function runHooks(event, extra = {}) {
 let line = '';
 let state = 'idle'; // idle | working | asking
 const prompt = () => process.stdout.write('\r\n> ');
+const extra = Number(process.env.FAKE_CLAUDE_LINES ?? 0);
 process.stdout.write(`Fake Claude Code${resumed ? ' (resumed session)' : ''}\r\n`);
+for (let i = 1; i <= extra; i++) process.stdout.write(`line ${i}\r\n`);
 prompt();
 
 if (process.stdin.isTTY) process.stdin.setRawMode(true);

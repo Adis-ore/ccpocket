@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { unlockWithPasskey, unlockWithPassword } from '../lib/auth';
 import { storedPhoneId } from '../lib/identity';
 import { useStore } from '../lib/store';
+import { IconLock } from './icons';
 
 export function Unlock() {
   const unlocked = useStore((s) => s.unlocked);
@@ -22,6 +23,7 @@ export function Unlock() {
   };
   return (
     <main className="lock" data-testid="locked">
+      <div className="badge"><IconLock /></div>
       <h1>ccpocket is locked</h1>
       <p className="dim">Your projects are hidden until you unlock.</p>
       <button className="primary block" onClick={passkey} disabled={busy} data-testid="unlock-passkey">Unlock with fingerprint or face</button>
