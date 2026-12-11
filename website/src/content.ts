@@ -1,0 +1,34 @@
+export const REPO = 'https://github.com/Adis-ore/ccpocket';
+// Flip to true once `ccpocket` is published to npm: the npm tab becomes the default and loses its "coming soon" tag.
+export const NPM_PUBLISHED = false;
+
+export const FEATURES = [
+  { title: 'See every project', text: 'Every folder open in VS Code shows up with a live status: working, needs you, finished or idle.' },
+  { title: 'The real terminal', text: "Not a chat clone. You get the actual Claude Code session: type prompts, answer permission questions, interrupt, scroll the history." },
+  { title: 'Quick keys', text: 'Esc, Tab, Shift+Tab, Ctrl+C, arrows, Enter and 1/2/3 sit under your thumb for answering prompts fast.' },
+  { title: 'Git from your phone', text: 'Review changes, commit, push and pull. Nothing destructive: no force-push, no reset, no clean.' },
+  { title: 'Push notifications', text: 'Get pinged when Claude finishes or needs you, and only when you are not already looking at that project.' },
+  { title: 'Locked to you', text: 'Fingerprint or face unlock via passkey, with an optional password. Risky actions ask again.' },
+];
+
+export const SECURITY = [
+  { title: 'End-to-end encrypted', text: 'Messages are sealed on your phone and opened on your PC. The relay only forwards ciphertext and cannot read your code or prompts.' },
+  { title: 'You approve every phone', text: 'Pairing needs an explicit y in your PC terminal after you compare a 4-digit code. Revoke any phone with ccpocket devices revoke.' },
+  { title: 'Fresh check for risky actions', text: 'Push, pull and answering prompts need your passkey again within the last minute.' },
+  { title: 'Clean uninstall', text: 'ccpocket uninstall removes services and hooks and restores your Claude settings exactly as they were.' },
+];
+
+export const FAQ = [
+  { q: 'Does it cost anything?', a: 'No. It runs on your PC and uses free Tailscale to reach your phone. Nothing in it needs a paid plan.' },
+  { q: 'Does my PC have to stay on?', a: 'Yes, awake and online. ccpocket doctor warns you if sleep or lid-close settings would cut you off.' },
+  { q: 'Does it work with other editors or AI tools?', a: 'No. It is built for Claude Code and VS Code only.' },
+  { q: 'Is it from Anthropic or Microsoft?', a: 'No, it is an independent open source project and is not affiliated with Anthropic or Microsoft.' },
+  { q: 'Something is broken. Where do I look?', a: 'Run ccpocket doctor, then ccpocket logs. Still stuck? Open an issue on GitHub.' },
+];
+
+export const INSTALL = {
+  source: ['git clone https://github.com/Adis-ore/ccpocket.git', 'cd ccpocket', 'npm install', 'npm run build', 'alias ccpocket="node $PWD/packages/agent/dist/cli.js"'].join('\n'),
+  npm: 'npx ccpocket@latest init',
+  setup: 'ccpocket doctor   # tells you what is missing and how to fix it\nccpocket init     # sets everything up and shows a QR code',
+  update: 'ccpocket update --check   # is there something new?\nccpocket update           # pull, rebuild, restart',
+};

@@ -8,13 +8,15 @@
     "build": "npm run build --workspaces --if-present && npm run package -w packages/vscode-ext",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "gen:vapid": "node tools/gen-vapid.mjs"
+    "gen:vapid": "node tools/gen-vapid.mjs",
+    "pack:npm": "npm run build && node tools/pack-npm.mjs"
   },
   "keywords": [],
   "type": "module",
   "private": "true",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "website"
   ],
   "allowScripts": {
     "@homebridge/node-pty-prebuilt-multiarch@0.15.0": true,
