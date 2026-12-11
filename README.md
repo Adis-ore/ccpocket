@@ -5,6 +5,8 @@ Watch and control the **Claude Code** sessions of the **VS Code** projects open 
 - See every open project and its live status (working, needs you, finished, idle).
 - Open a project's real Claude Code terminal: type prompts, answer permission prompts, interrupt, continue.
 - Review git changes, commit, push and pull.
+- Add your own buttons and forms with [plugins](docs/plugins.md) (private workflows stay private).
+- Save quick replies and scroll the terminal by touch.
 - Get a push notification when Claude finishes or needs you.
 - Locked with your fingerprint or face (passkey); a password is an optional fallback.
 - **End-to-end encrypted** between phone and PC. **Free to run**: no server rental, no domain.
@@ -62,6 +64,7 @@ The phone app refreshes itself; close and reopen it after an update.
 | `ccpocket devices [revoke <id>]` | List or revoke phones |
 | `ccpocket start / stop / restart / logs` | Control the background service |
 | `ccpocket doctor` | Check Node, claude, git, code, hooks, relay, Tailscale, sleep settings |
+| `ccpocket plugins` | List installed plugins (see [docs/plugins.md](docs/plugins.md)) |
 | `ccpocket update [--check]` | Get the latest version |
 | `ccpocket uninstall [--purge]` | Remove services, hooks, extension; restore your Claude settings exactly |
 

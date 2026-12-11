@@ -1,7 +1,6 @@
 - [ ] M8: `init --local-relay` (start bundled relay service on 127.0.0.1, `tailscale serve`, publicUrl), `doctor` tailscale checks, relay as a second service unit.
 - [ ] init should install the app into a stable path (~/.ccpocket/app) so hook/service paths survive `npx` cache cleaning (needs a published package).
 - [ ] Windows: claude is a .cmd shim; terminal spawn uses `cmd.exe /c`; untested on Windows.
-- [ ] Relay as an autostart service on Windows (Task Scheduler) and macOS (launchd): the generators exist (`svc.ts`) but `setupLocalRelay` only installs it as a service on Linux.
-- [ ] Publishing: bundle server + web dist + vsix inside the `ccpocket` npm package so `npx ccpocket@latest init` works; today paths resolve inside the monorepo (set CCPOCKET_SERVER_JS / CCPOCKET_WEB_DIST / CCPOCKET_VSIX to override).
+- [ ] Relay autostart on Windows (Task Scheduler) and macOS (launchd) is now wired (node `--env-file`, unit-tested specs) but untested on real Windows/macOS.
+- [ ] Publishing: `npm run pack:npm` assembles the package (tested from a tarball). Remaining: `npm publish`, then set NPM_PUBLISHED in website/src/content.ts.
 - [ ] Real reboot test (needs the author's PC), real phone test, Docker image build, Windows run: see docs/manual-test.md.
-- [ ] Remove unused deps before publishing: tweetnacl-util, workbox-window, execa.

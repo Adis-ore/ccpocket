@@ -12,6 +12,7 @@ import { applyInstall, planInstall, uninstallHooks } from './hooks.js';
 import { runDoctor, printChecks } from './doctor.js';
 import { installAgentService, installExtension, setupLocalRelay, startAgent, startAll, stopAll, tailLogs, uninstallAll } from './lifecycle.js';
 import { controlService } from './svc.js';
+import { loadPlugins, pluginsDir } from './plugins.js';
 import { applyUpdate, checkUpdate, currentVersion, detectInstall } from './update.js';
 
 async function installHooksInteractive(yes: boolean): Promise<void> {
@@ -149,6 +150,13 @@ program.command('doctor').description('Check this PC and say how to fix problems
 program.command('uninstall').description('Remove the service, hooks and VS Code extension; restore your Claude settings')
   .option('--purge', 'also delete ~/.ccpocket (keys and paired phones)').action(async (o: { purge?: boolean }) => { for (const m of await uninstallAll(!!o.purge)) console.log(m); });
 
+program.command('plugins').description('List installed plugins (folders in ~/.ccpocket/plugins)').action(() => {
+  const { plugins, problems } = loadPlugins();
+  console.log(`Plugin folder: ${pluginsDir()}`);
+  if (!plugins.length && !problems.length) console.log('No plugins installed. See docs/plugins.md.');
+  for (const p of plugins) console.log(`✓ ${p.info.id}: ${p.info.name} (${p.info.actions.map((a) => a.id).join(', ')})`);
+  for (const pr of problems) console.log(`✗ ${pr}`);
+});
 program.command('update').description('Get the latest version and restart ccpocket').option('--check', 'only check, do not install').action(async (o: { check?: boolean }) => {
   const inst = detectInstall();
   const c = checkUpdate(inst);

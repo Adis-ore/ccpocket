@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useStore, newReqId } from '../lib/store';
 import type { ProjectInfo } from '@ccpocket/shared';
+import { Plugins } from './Plugins';
 import { IconBranch, IconChevron, IconGear, IconLock } from './icons';
 
 const ORDER: Record<ProjectInfo['status'], number> = { 'needs-you': 0, working: 1, finished: 2, idle: 3, offline: 4 };
@@ -27,6 +28,7 @@ export function Projects() {
         <div className="row nowrap"><Link className="btn icon" to="/app/settings" aria-label="Settings"><IconGear /></Link><button className="icon" onClick={lock} aria-label="Lock" data-testid="lock-now"><IconLock /></button></div>
       </div>
       <div className="stack">
+        <Plugins />
         {sorted.length === 0 && <div className="card empty" data-testid="no-projects"><b>No projects yet</b><p className="small">Open a folder in VS Code on your PC, or add a recent one below.</p></div>}
         {sorted.map((p) => (
           <Link key={p.id} to={`/app/p/${p.id}`} className={`card proj ${p.status}`} data-testid="project-card">

@@ -20,3 +20,5 @@ export const IconLeft = () => <I size={18}><path d="M19 12H5M11 6l-6 6 6 6" /></
 export const IconRight = () => <I size={18}><path d="M5 12h14M13 6l6 6-6 6" /></I>;
 export const IconEnter = () => <I size={18}><path d="M20 5v8a2 2 0 0 1-2 2H5M9 10l-4 5 4 5" /></I>;
 export const IconShiftTab = () => <I size={18}><path d="M20 12H8M12 8l-4 4 4 4M4 6v12" /></I>;
+export const IconBolt = () => <I><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></I>;
+export const IconClose = () => <I size={14}><path d="M6 6l12 12M18 6L6 18" /></I>;

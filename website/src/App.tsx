@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { FAQ, FEATURES, INSTALL, NPM_PUBLISHED, REPO, SECURITY } from './content';
+import { AUTHOR, FAQ, FEATURES, INSTALL, NPM_PUBLISHED, REPO, SECURITY } from './content';
 
 /** Inline `code` spans: words wrapped in backticks are not used; known commands are matched instead. */
 const C = ({ children }: { children: ReactNode }) => <code>{children}</code>;
@@ -22,7 +22,7 @@ function Nav() {
     <header className="nav">
       <a className="brand" href="#top"><img src="./favicon.svg" alt="" width={26} height={26} /> ccpocket</a>
       <nav>
-        <a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="#faq">FAQ</a>
+        <a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href={AUTHOR.socials}>Contact</a>
         <a className="gh" href={REPO}>GitHub</a>
       </nav>
     </header>
@@ -158,7 +158,7 @@ export function App() {
       <Nav />
       <main id="top"><Hero /><Features /><How /><Install /><Security /><Faq /></main>
       <footer className="wrap foot">
-        <span>MIT licensed · © ccpocket contributors</span>
+        <span>Made by <a href={AUTHOR.socials}>{AUTHOR.name}</a> · <a href={AUTHOR.socials}>Socials &amp; contact</a> · MIT licensed</span>
         <span><a href={REPO}>GitHub</a> · <a href={`${REPO}/blob/main/SECURITY.md`}>Security</a> · <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contribute</a></span>
       </footer>
     </>

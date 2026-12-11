@@ -86,6 +86,16 @@ export const GitStatus = z.object({
 });
 export type GitStatus = z.infer<typeof GitStatus>;
 
+// ---- plugins (optional, installed by the user in ~/.ccpocket/plugins/<id>/) ----
+const slug = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,40}$/);
+export const PluginField = z.object({
+  name: slug, label: z.string().max(80), kind: z.enum(['text', 'textarea']).default('text'),
+  required: z.boolean().default(false), placeholder: z.string().max(200).optional(),
+});
+export const PluginAction = z.object({ id: slug, label: z.string().max(60), description: z.string().max(300).optional(), fields: z.array(PluginField).max(10).default([]) });
+export const PluginInfo = z.object({ id: slug, name: z.string().max(80), description: z.string().max(300).optional(), actions: z.array(PluginAction).max(20) });
+export type PluginInfo = z.infer<typeof PluginInfo>;
+
 // ---- phone -> agent (inside the encrypted payload) ----
 const req = { reqId: z.string().max(64) };
 const pid = { projectId: z.string().max(200) };
@@ -105,12 +115,14 @@ export const PhoneMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('git.ask'), ...req, ...pid }),
   z.object({ t: z.literal('activity.list'), ...req }),
   z.object({ t: z.literal('settings.set'), genericPush: z.boolean() }),
+  z.object({ t: z.literal('plugins.list'), ...req }),
+  z.object({ t: z.literal('plugin.run'), ...req, plugin: z.string().max(60), action: z.string().max(60), values: z.record(z.string().max(60), z.string().max(20_000)).default({}) }),
 ]);
 export type PhoneMsg = z.infer<typeof PhoneMsg>;
 
 /** Messages that must arrive as envelope kind "risky" (step-up required by the relay). */
 export function isRisky(m: PhoneMsg): boolean {
-  if (m.t === 'git.push' || m.t === 'git.pull' || m.t === 'git.ask') return true;
+  if (m.t === 'git.push' || m.t === 'git.pull' || m.t === 'git.ask' || m.t === 'plugin.run') return true; // plugins run code on the PC
   // digits answer numbered prompts, including permission prompts
   if (m.t === 'term.input' && /^[0-9]$/.test(m.data)) return true;
   return false;
@@ -123,7 +135,7 @@ export const AgentMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('term.replay'), ...pid, data: z.string() }),
   z.object({ t: z.literal('term.data'), ...pid, data: z.string() }),
   z.object({ t: z.literal('term.exit'), ...pid, code: z.number().nullable() }),
-  z.object({ t: z.literal('result'), reqId: z.string(), ok: z.boolean(), error: z.string().optional(), git: GitStatus.optional(), text: z.string().optional() }),
+  z.object({ t: z.literal('result'), reqId: z.string(), ok: z.boolean(), error: z.string().optional(), git: GitStatus.optional(), text: z.string().optional(), projectId: z.string().optional(), plugins: z.array(PluginInfo).optional() }),
   z.object({ t: z.literal('event'), event: ActivityEvent }),
   z.object({ t: z.literal('activity'), reqId: z.string(), events: z.array(ActivityEvent) }),
   z.object({ t: z.literal('warning'), ...pid, kind: z.literal('session-shared'), on: z.boolean() }),

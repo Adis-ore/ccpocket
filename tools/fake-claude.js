@@ -36,6 +36,8 @@ let state = 'idle'; // idle | working | asking
 const prompt = () => process.stdout.write('\r\n> ');
 const extra = Number(process.env.FAKE_CLAUDE_LINES ?? 0);
 process.stdout.write(`Fake Claude Code${resumed ? ' (resumed session)' : ''}\r\n`);
+const first = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+if (first.length) process.stdout.write(`Initial prompt: ${first.join(' ')}\r\n`);
 for (let i = 1; i <= extra; i++) process.stdout.write(`line ${i}\r\n`);
 prompt();
 

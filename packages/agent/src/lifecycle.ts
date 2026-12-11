@@ -23,9 +23,11 @@ export const agentSpec = (localRelay: boolean): ServiceSpec => ({
   env: { PATH: process.env.PATH ?? '', ...(process.env.CCPOCKET_HOME ? { CCPOCKET_HOME: process.env.CCPOCKET_HOME } : {}) },
   after: localRelay ? ['ccpocket-relay'] : [],
 });
-export const relaySpec = (envFile: string): ServiceSpec => ({
+/** systemd reads the env file itself; launchd and Task Scheduler cannot, so node loads it (--env-file, Node 20.6+). */
+export const relaySpec = (envFile: string, platform: string = process.platform): ServiceSpec => ({
   name: 'ccpocket-relay', description: 'ccpocket relay (local, published with Tailscale Serve)',
-  exec: [process.execPath, serverEntry()], envFile,
+  exec: platform === 'linux' ? [process.execPath, serverEntry()] : [process.execPath, `--env-file=${envFile}`, serverEntry()],
+  ...(platform === 'linux' ? { envFile } : {}),
 });
 
 export async function serviceUp(): Promise<boolean> { return localCall('GET', '/status').then(() => true).catch(() => false); }
@@ -81,14 +83,14 @@ export async function setupLocalRelay(opts: { port: number; origin?: string }): 
   try { chmodSync(envFile, 0o600); } catch { /* windows */ }
   if (!existsSync(serverEntry())) throw new Error(`relay not built: ${serverEntry()} is missing (run npm run build)`);
 
-  if (hasServiceManager() && process.platform === 'linux') {
+  if (hasServiceManager()) {
     const r = installService(relaySpec(envFile));
     msgs.push(r.ok ? `Relay service installed (${r.note}).` : `Relay service problem: ${r.note}`);
   } else {
     // no EnvironmentFile support elsewhere: start it directly with the same env
     const env = Object.fromEntries(readFileSync(envFile, 'utf8').split('\n').filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
     spawn(process.execPath, [serverEntry()], { detached: true, stdio: 'ignore', env: { ...process.env, ...env } }).unref();
-    msgs.push('Relay started in the background (will not autostart on this system yet).');
+    msgs.push('Relay started in the background (no service manager found, so it will not autostart).');
   }
   if (!(await waitHttp(`http://127.0.0.1:${opts.port}/healthz`))) throw new Error(`the relay did not come up on 127.0.0.1:${opts.port}`);
 

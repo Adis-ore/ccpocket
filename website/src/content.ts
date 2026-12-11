@@ -1,4 +1,5 @@
 export const REPO = 'https://github.com/Adis-ore/ccpocket';
+export const AUTHOR = { name: 'Adis', github: 'https://github.com/Adis-ore', socials: 'https://mail-telegram.vercel.app/' };
 // Flip to true once `ccpocket` is published to npm: the npm tab becomes the default and loses its "coming soon" tag.
 export const NPM_PUBLISHED = false;
 

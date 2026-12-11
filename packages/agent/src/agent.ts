@@ -9,6 +9,7 @@ import {
 import { RelayClient } from './relay-client.js';
 import { claudeProjectsDir, encodeProjectDir } from './paths.js';
 import { saveConfig, saveDevice, type Config, type Device } from './store.js';
+import { loadPlugins, makeContext, runPlugin } from './plugins.js';
 import { Terminal } from './terminal.js';
 import { recentProjects } from './recent.js';
 import * as gitx from './git.js';
@@ -325,6 +326,7 @@ export class Agent extends EventEmitter<{ 'pair.request': [PendingPair]; 'projec
         return reply(m.reqId, r);
       }
       case 'project.remove': { const p = this.info(m.projectId); return reply(m.reqId, p && this.removeSaved(p.path) ? { ok: true } : { ok: false, error: 'not a saved project' }); }
+      case 'plugins.list': case 'plugin.run': return this.handlePlugin(from, m);
       case 'term.open': this.openTerminal(from, m.projectId, m.cols, m.rows); return;
       case 'term.input': this.terminalInput(m.projectId, m.data); return;
       case 'term.resize': this.terminals.get(m.projectId)?.resize(m.cols, m.rows); return;
@@ -358,28 +360,66 @@ export class Agent extends EventEmitter<{ 'pair.request': [PendingPair]; 'projec
   }
 
   // ---------- terminals ----------
+  /** Start (or reuse) the Claude session for a project. Returns null if it could not be started. */
+  private ensureTerminal(id: string, path: string, cols: number, rows: number, firstPrompt?: string): Terminal | null {
+    let term = this.terminals.get(id);
+    if (term && !term.exited) { term.resize(cols, rows); return term; }
+    try { term = new Terminal(path, cols, rows, firstPrompt); }
+    catch (e) { this.log.error('could not start claude', (e as Error).message); return null; }
+    const t = term;
+    this.terminals.set(id, t);
+    t.on('data', (d) => this.queueTermData(id, t, d));
+    t.on('exit', (code) => {
+      this.flushTerm(id, t);
+      for (const s of t.subscribers) this.sendTo(s, { t: 'term.exit', projectId: id, code });
+      this.pushUpdate(id);
+    });
+    this.pushUpdate(id);
+    return t;
+  }
+
   private openTerminal(phoneId: string, id: string, cols: number, rows: number) {
     const path = this.pathOf(id);
     if (!path || !existsSync(path)) { this.sendTo(phoneId, { t: 'term.exit', projectId: id, code: null }); return; }
-    let term = this.terminals.get(id);
-    if (!term || term.exited) {
-      try { term = new Terminal(path, cols, rows); }
-      catch (e) {
-        this.log.error('could not start claude', (e as Error).message);
-        this.sendTo(phoneId, { t: 'term.replay', projectId: id, data: `\r\n[ccpocket] could not start Claude Code: ${(e as Error).message}\r\n` });
-        return;
-      }
-      this.terminals.set(id, term);
-      term.on('data', (d) => this.queueTermData(id, term!, d));
-      term.on('exit', (code) => {
-        this.flushTerm(id, term!);
-        for (const s of term!.subscribers) this.sendTo(s, { t: 'term.exit', projectId: id, code });
-        this.pushUpdate(id);
-      });
-      this.pushUpdate(id);
-    } else term.resize(cols, rows);
+    const term = this.ensureTerminal(id, path, cols, rows);
+    if (!term) { this.sendTo(phoneId, { t: 'term.replay', projectId: id, data: '\r\n[ccpocket] could not start Claude Code (is `claude` installed? try `ccpocket doctor`)\r\n' }); return; }
     term.subscribers.add(phoneId);
     this.sendTo(phoneId, { t: 'term.replay', projectId: id, data: term.ring.get() });
+  }
+
+  // ---------- plugins ----------
+  private pluginContext(pluginDir: string, pluginId: string) {
+    return makeContext(pluginDir, {
+      log: (msg) => this.log.info(`plugin ${pluginId}: ${msg}`),
+      addProject: (path) => { const r = this.addSaved(path); return { ...r, id: r.ok ? projectIdFor(resolve(path)) : undefined }; },
+      startSession: (path, prompt) => {
+        const r = this.addSaved(path);
+        if (!r.ok) throw new Error(r.error ?? 'could not add project');
+        const id = projectIdFor(resolve(path));
+        if (!this.ensureTerminal(id, resolve(path), 100, 30, prompt)) throw new Error('could not start Claude Code (is `claude` installed?)');
+        return id;
+      },
+      sendInput: (projectId, text) => {
+        const term = this.terminals.get(projectId);
+        if (!term || term.exited) return false;
+        this.terminalInput(projectId, text.includes('\n') ? `\x1b[200~${text}\x1b[201~` : text);
+        setTimeout(() => this.terminalInput(projectId, '\r'), 80);
+        return true;
+      },
+    });
+  }
+
+  private async handlePlugin(from: string, m: Extract<PhoneMsg, { t: 'plugins.list' | 'plugin.run' }>) {
+    const send = (r: { ok: boolean; error?: string; text?: string; projectId?: string; plugins?: import('@ccpocket/shared').PluginInfo[] }) => this.sendTo(from, { t: 'result', reqId: m.reqId, ...r });
+    const { plugins, problems } = loadPlugins();
+    for (const pr of problems) this.log.warn(`plugin skipped: ${pr}`);
+    if (m.t === 'plugins.list') return send({ ok: true, plugins: plugins.map((p) => p.info) });
+    const p = plugins.find((x) => x.info.id === m.plugin);
+    if (!p) return send({ ok: false, error: 'unknown plugin' });
+    try {
+      const r = await runPlugin(p, m.action, m.values, this.pluginContext(p.dir, p.info.id));
+      return send({ ok: true, text: r.text, projectId: r.projectId });
+    } catch (e) { this.log.warn(`plugin ${p.info.id} failed: ${(e as Error).message}`); return send({ ok: false, error: (e as Error).message }); }
   }
 
   private queueTermData(id: string, term: Terminal, d: string) {

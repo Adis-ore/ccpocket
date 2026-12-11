@@ -1,0 +1,7 @@
+{
+  "name": "Hello",
+  "description": "Example plugin: creates a folder and starts Claude in it.",
+  "actions": [
+    { "id": "start", "label": "Start a scratch project", "fields": [{ "name": "task", "label": "What should Claude do?", "kind": "textarea", "required": true }] }
+  ]
+}

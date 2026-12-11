@@ -13,9 +13,9 @@ export function hasEarlierSession(projectPath: string): boolean {
   } catch { return false; }
 }
 
-export function claudeCommand(projectPath: string): { file: string; args: string[] } {
+export function claudeCommand(projectPath: string, firstPrompt?: string): { file: string; args: string[] } {
   const bin = process.env.CCPOCKET_CLAUDE_BIN ?? 'claude';
-  const args = hasEarlierSession(projectPath) ? ['--continue'] : [];
+  const args = [...(hasEarlierSession(projectPath) ? ['--continue'] : []), ...(firstPrompt ? [firstPrompt] : [])];
   if (/\.(c|m)?js$/.test(bin)) return { file: process.execPath, args: [bin, ...args] };
   if (process.platform === 'win32') return { file: 'cmd.exe', args: ['/c', bin, ...args] };
   return { file: bin, args };
@@ -29,9 +29,9 @@ export class Terminal extends EventEmitter<{ data: [string]; exit: [number | nul
   exited = false;
   private proc: pty.IPty;
 
-  constructor(readonly projectPath: string, cols = 80, rows = 24) {
+  constructor(readonly projectPath: string, cols = 80, rows = 24, firstPrompt?: string) {
     super();
-    const { file, args } = claudeCommand(projectPath);
+    const { file, args } = claudeCommand(projectPath, firstPrompt);
     this.proc = pty.spawn(file, args, {
       name: 'xterm-256color', cols, rows, cwd: projectPath,
       env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } as Record<string, string>,
