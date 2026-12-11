@@ -40,3 +40,11 @@ export const INSTALL = {
   setup: 'ccpocket doctor   # tells you what is missing and how to fix it\nccpocket init     # sets everything up and shows a QR code',
   update: 'ccpocket update --check   # is there something new?\nccpocket update           # pull, rebuild, restart',
 };
+
+export const WHAT = 'ccpocket is a small program on your PC plus a phone app. It shows the Claude Code sessions in your VS Code projects and lets you steer them from anywhere: read the terminal, answer questions, commit and push.';
+export const BEATS = [
+  { n: '1', title: 'Start at your desk', text: 'Give Claude Code a task in VS Code like you always do.' },
+  { n: '2', title: 'Walk away', text: 'Your PC keeps working. ccpocket quietly watches every project.' },
+  { n: '3', title: 'Get pinged', text: 'A push arrives the moment Claude finishes or needs an answer.' },
+  { n: '4', title: 'Answer from your phone', text: 'Tap 1, 2 or 3, type a prompt, or commit and push. Then carry on with your day.' },
+];

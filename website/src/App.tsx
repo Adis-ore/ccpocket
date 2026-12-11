@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AUTHOR, FAQ, FEATURES, INSTALL, NPM_PUBLISHED, REPO, SECURITY } from './content';
+import { AUTHOR, BEATS, FAQ, FEATURES, INSTALL, NPM_PUBLISHED, REPO, SECURITY, WHAT } from './content';
 
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,8 +21,10 @@ function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; 
 /** Layers: [selector, depth (in-flow, + = slower), scroll (fixed background, px per px scrolled), mouse (px)]. */
 const LAYERS: [string, { depth?: number; scroll?: number; mouse?: number }][] = [
   ['.grid-dots', { scroll: 0.04 }], ['.b1', { scroll: 0.1 }], ['.b2', { scroll: 0.22 }], ['.b3', { scroll: 0.38 }], ['.kcs', { scroll: 0.3 }],
-  ['.hero-text', { depth: 0.08, mouse: -8 }], ['.phone', { depth: -0.1, mouse: 16 }],
-  ['h2', { depth: 0.12 }], ['.grid > .reveal:nth-child(3n+2) article', { depth: 0.08 }], ['.grid > .reveal:nth-child(3n+3) article', { depth: -0.05 }],
+  ['.hero-text', { depth: 0.08, mouse: -8 }], ['.hero .phone', { depth: -0.1, mouse: 16 }],
+  ['.cf1', { depth: -0.28, mouse: 26 }], ['.cf2', { depth: -0.06, mouse: -20 }], ['.cf3', { depth: 0.14, mouse: 14 }],
+  ['.ghost', { depth: 0.4 }], ['h2', { depth: 0.12 }], ['.beat', { depth: 0.1 }], ['.beat:nth-child(even)', { depth: -0.06 }],
+  ['.step .num', { depth: -0.12 }], ['.grid > .reveal:nth-child(3n+2) article', { depth: 0.08 }], ['.grid > .reveal:nth-child(3n+3) article', { depth: -0.05 }],
   ['.node', { depth: 0.06 }], ['.steps > li', { depth: 0.03 }], ['.socials .btn:nth-child(2)', { depth: 0.1 }],
 ];
 
@@ -157,25 +159,104 @@ function Hero() {
         </div>
         <p className="fine">Works with Claude Code and VS Code on Linux (Windows and macOS are experimental). No server to rent, no domain to buy.</p>
       </div>
-      <PhoneMock />
+      <div className="hero-visual">
+        <PhoneMock />
+        <span className="cf cf1">✓ landing-page finished</span>
+        <span className="cf cf2 violet">api-server needs you</span>
+        <span className="cf cf3">end-to-end encrypted</span>
+      </div>
     </section>
   );
 }
 
-function Features() {
+const SCENES = ['projects', 'terminal', 'keys', 'git', 'push', 'lock'] as const;
+type SceneId = (typeof SCENES)[number];
+
+function SceneScreen({ id }: { id: SceneId }) {
+  switch (id) {
+    case 'projects': return (<>
+      <div className="ph-bar"><span className="dot" /> My PC · online</div>
+      <div className="ph-card alert"><b>api-server</b><small>main · 2 changed</small><span className="tag need">needs you</span></div>
+      <div className="ph-card"><b>landing-page</b><small>feature/hero</small><span className="tag work">working</span></div>
+      <div className="ph-card"><b>notes-app</b><small>main · clean</small><span className="tag done">finished</span></div>
+      <div className="ph-card"><b>mobile-client</b><small>fix/login</small><span className="tag done">idle</span></div>
+    </>);
+    case 'terminal': return (<>
+      <div className="ph-bar">api-server · terminal</div>
+      <pre className="ph-term tall">{'> add dark mode to settings\n\nI will update src/theme.ts and the settings page.\n\n● Edit src/theme.ts\n● Edit src/Settings.tsx\n\nAllow Claude to run npm test?\n 1. Yes\n 2. No'}<span className="caret" /></pre>
+      <div className="ph-compose">Message Claude…</div>
+    </>);
+    case 'keys': return (<>
+      <div className="ph-bar">api-server · terminal</div>
+      <pre className="ph-term">{'Allow Claude to edit src/app.ts?\n 1. Yes\n 2. No'}</pre>
+      <div className="ph-keys big">{KEYCAPS.map((k, i) => <i key={k} style={{ '--k': i } as CSSProperties}>{k}</i>)}</div>
+    </>);
+    case 'git': return (<>
+      <div className="ph-bar">api-server · changes · main</div>
+      {[['M', 'src/theme.ts', '+24 −3'], ['M', 'src/Settings.tsx', '+11 −0'], ['A', 'src/dark.css', '+58']].map(([k, f, d]) => <div key={f} className="ph-file"><b className={k === 'A' ? 'add' : 'mod'}>{k}</b><span>{f}</span><small>{d}</small></div>)}
+      <div className="ph-compose">Add dark mode</div>
+      <div className="ph-row"><span className="ph-btn">Commit</span><span className="ph-btn solid">Push</span><span className="ph-btn">Pull</span></div>
+    </>);
+    case 'push': return (<>
+      <div className="lockscreen"><b>9:41</b><small>Friday</small></div>
+      <div className="notif n1"><i>cc</i><div><b>api-server needs you</b><small>Allow Claude to run npm test?</small></div></div>
+      <div className="notif n2"><i>cc</i><div><b>landing-page finished</b><small>Claude is done. Tap to review.</small></div></div>
+    </>);
+    case 'lock': return (<>
+      <div className="lockscreen"><b>ccpocket</b><small>Locked</small></div>
+      <div className="fp" aria-hidden="true"><span /></div>
+      <div className="center-text">Touch to unlock</div>
+    </>);
+  }
+}
+
+/** A sticky phone whose screen follows the feature you are reading. */
+function Story() {
+  const [active, setActive] = useState(0);
+  const steps = useRef<(HTMLDivElement | null)[]>([]);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) setActive(steps.current.indexOf(e.target as HTMLDivElement)); }, { rootMargin: '-42% 0px -42% 0px' });
+    steps.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="band">
-      <section id="features" className="wrap">
-        <Reveal><h2>Everything you need while away from the keyboard</h2></Reveal>
-        <div className="grid">{FEATURES.map((f, i) => <Reveal key={f.title} delay={(i % 3) * 110}><article><h3>{f.title}</h3><p>{f.text}</p></article></Reveal>)}</div>
-      </section>
-    </div>
+    <section id="features" className="wrap story">
+      <div className="ghost" aria-hidden="true">FEATURES</div>
+      <Reveal><h2>Everything you need while away from the keyboard</h2></Reveal>
+      <div className="story-grid">
+        <div className="story-phone">
+          <div className="phone" aria-hidden="true"><div className="screen scenes">
+            {SCENES.map((id, i) => <div key={id} data-scene={id} className={`scene${active === i ? ' on' : ''}`}><SceneScreen id={id} /></div>)}
+          </div></div>
+        </div>
+        <div className="story-steps">
+          {FEATURES.map((f, i) => (
+            <div key={f.title} ref={(el) => { steps.current[i] = el; }} className={`step${active === i ? ' on' : ''}`}>
+              <span className="num">0{i + 1}</span><h3>{f.title}</h3><p>{f.text}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Beats() {
+  return (
+    <section id="story" className="wrap beats">
+      <div className="ghost" aria-hidden="true">A DAY</div>
+      <Reveal><h2>A day with ccpocket</h2></Reveal>
+      <p className="center dim">{WHAT}</p>
+      <div className="beats-row">{BEATS.map((b, i) => <Reveal key={b.n} delay={i * 120}><div className="beat"><span>{b.n}</span><h3>{b.title}</h3><p>{b.text}</p></div></Reveal>)}</div>
+    </section>
   );
 }
 
 function How() {
   return (
     <section id="how" className="wrap">
+      <div className="ghost" aria-hidden="true">HOW</div>
       <Reveal><h2>How it works</h2></Reveal>
       <Reveal delay={120}><div className="flow">
         <div className="node"><b>Phone app</b><small>installable PWA</small></div>
@@ -198,6 +279,7 @@ function Install() {
   };
   return (
     <section id="install" className="wrap">
+      <div className="ghost" aria-hidden="true">INSTALL</div>
       <Reveal><h2>Install in five steps</h2></Reveal>
       <div className="install-btns">
         <button className="btn primary" type="button" onClick={copyMain}>Copy install command</button>
@@ -237,18 +319,20 @@ function Install() {
 
 function Security() {
   return (
-    <div className="band">
+    <>
       <section id="security" className="wrap">
+        <div className="ghost" aria-hidden="true">PRIVATE</div>
         <Reveal><h2>Private by design</h2></Reveal>
         <div className="grid two">{SECURITY.map((s, i) => <Reveal key={s.title} delay={(i % 2) * 120}><article><h3>{s.title}</h3><p>{s.text}</p></article></Reveal>)}</div>
       </section>
-    </div>
+    </>
   );
 }
 
 function Author() {
   return (
     <section id="contact" className="wrap">
+      <div className="ghost" aria-hidden="true">HELLO</div>
       <Reveal><h2>Built by {AUTHOR.name}</h2></Reveal>
       <p className="center dim">ccpocket is a free, open source side project. Questions, ideas or bugs? Say hi, or open an issue on GitHub.</p>
       <Reveal delay={150}><div className="socials">
@@ -261,6 +345,7 @@ function Author() {
 function Faq() {
   return (
     <section id="faq" className="wrap">
+      <div className="ghost" aria-hidden="true">FAQ</div>
       <Reveal><h2>FAQ</h2></Reveal>
       {FAQ.map((f, i) => <Reveal key={f.q} delay={i * 70}><details><summary>{f.q}</summary><p>{f.a}</p></details></Reveal>)}
     </section>
@@ -275,7 +360,7 @@ export function App() {
       <div className="progress" ref={progress} aria-hidden="true" />
       <Background />
       <Nav />
-      <main id="top"><Hero /><Features /><How /><Install /><Security /><Faq /><Author /></main>
+      <main id="top"><Hero /><Beats /><Story /><How /><Install /><Security /><Faq /><Author /></main>
       <footer className="wrap foot">
         <span>Made by {AUTHOR.name} · MIT licensed</span>
         <span>{AUTHOR.links.map((l) => <a key={l.label} href={l.href} rel="noopener noreferrer">{l.label}</a>).reduce<ReactNode[]>((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])} · <a href={`${REPO}/blob/main/SECURITY.md`}>Security</a> · <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contribute</a></span>
