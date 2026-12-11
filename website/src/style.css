@@ -58,3 +58,6 @@ details { max-width: 760px; margin: 0 auto 10px; background: var(--panel); borde
 
 @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding-top: 40px; } .grid, .grid.two { grid-template-columns: 1fr; } .nav nav { gap: 12px; } .nav nav a:not(.gh) { display: none; } .arrow { transform: rotate(90deg); } .wrap { padding: 40px 18px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+.socials { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.socials .btn { flex-direction: column; gap: 0; min-width: 160px; padding: 10px 22px; }

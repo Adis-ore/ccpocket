@@ -22,7 +22,7 @@ function Nav() {
     <header className="nav">
       <a className="brand" href="#top"><img src="./favicon.svg" alt="" width={26} height={26} /> ccpocket</a>
       <nav>
-        <a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href={AUTHOR.socials}>Contact</a>
+        <a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#contact">Contact</a>
         <a className="gh" href={REPO}>GitHub</a>
       </nav>
     </header>
@@ -143,6 +143,18 @@ function Security() {
   );
 }
 
+function Author() {
+  return (
+    <section id="contact" className="wrap">
+      <h2>Built by {AUTHOR.name}</h2>
+      <p className="center dim">ccpocket is a free, open source side project. Questions, ideas or bugs? Say hi, or open an issue on GitHub.</p>
+      <div className="socials">
+        {AUTHOR.links.map((l) => <a key={l.label} className="btn" href={l.href} rel="noopener noreferrer" target="_blank"><b>{l.label}</b><span className="dim small">{l.handle}</span></a>)}
+      </div>
+    </section>
+  );
+}
+
 function Faq() {
   return (
     <section id="faq" className="wrap">
@@ -156,10 +168,10 @@ export function App() {
   return (
     <>
       <Nav />
-      <main id="top"><Hero /><Features /><How /><Install /><Security /><Faq /></main>
+      <main id="top"><Hero /><Features /><How /><Install /><Security /><Faq /><Author /></main>
       <footer className="wrap foot">
-        <span>Made by <a href={AUTHOR.socials}>{AUTHOR.name}</a> · <a href={AUTHOR.socials}>Socials &amp; contact</a> · MIT licensed</span>
-        <span><a href={REPO}>GitHub</a> · <a href={`${REPO}/blob/main/SECURITY.md`}>Security</a> · <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contribute</a></span>
+        <span>Made by {AUTHOR.name} · MIT licensed</span>
+        <span>{AUTHOR.links.map((l) => <a key={l.label} href={l.href} rel="noopener noreferrer">{l.label}</a>).reduce<ReactNode[]>((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])} · <a href={`${REPO}/blob/main/SECURITY.md`}>Security</a> · <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contribute</a></span>
       </footer>
     </>
   );

@@ -1,5 +1,12 @@
 export const REPO = 'https://github.com/Adis-ore/ccpocket';
-export const AUTHOR = { name: 'Adis', github: 'https://github.com/Adis-ore', socials: 'https://mail-telegram.vercel.app/' };
+export const AUTHOR = {
+  name: 'Adis',
+  links: [
+    { label: 'GitHub', handle: 'Adis-ore', href: 'https://github.com/Adis-ore' },
+    { label: 'X', handle: '@adisdtechie', href: 'https://x.com/adisdtechie' },
+    { label: 'LinkedIn', handle: 'Adigun Oreoluwa', href: 'https://www.linkedin.com/in/adigun-oreoluwa-78b500237/' },
+  ],
+};
 // Flip to true once `ccpocket` is published to npm: the npm tab becomes the default and loses its "coming soon" tag.
 export const NPM_PUBLISHED = false;
 
