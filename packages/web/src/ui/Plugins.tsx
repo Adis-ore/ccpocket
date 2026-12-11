@@ -28,7 +28,7 @@ export function Plugins() {
     try {
       const r = await useStore.getState().request({ t: 'plugin.run', reqId: newReqId(), plugin: open.plugin, action: open.action.id, values });
       if (!r.ok) { toast(r.error ?? 'The plugin failed', 'error'); return; }
-      if (r.text) toast(r.text, 'ok');
+      if (r.text) toast(r.text, 'info');
       setOpen(null); setValues({});
       if (r.projectId) nav(`/app/p/${r.projectId}`);
     } catch (e) { toast((e as Error).message, 'error'); }
