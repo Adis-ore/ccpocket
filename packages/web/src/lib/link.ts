@@ -2,13 +2,14 @@ import { AgentMsg, SecureChannel, isRisky, type PhoneMsg, type RelayFrame } from
 import { ensureStepUp, setStepUpUntil } from './auth';
 import type { Identity } from './identity';
 
-export interface LinkState { ws: 'connecting' | 'open' | 'closed'; agentOnline: boolean; offlineSince: number | null }
+/** downSince: when the relay last stopped being reachable (null while the socket is open). */
+export interface LinkState { ws: 'connecting' | 'open' | 'closed'; agentOnline: boolean; offlineSince: number | null; downSince: number | null }
 type Listener = () => void;
 const QUEUE_MS = 30_000;
 
 /** Encrypted connection to the PC through the relay. Queues sends for 30 s, then reports a visible error. */
 export class Link {
-  state: LinkState = { ws: 'connecting', agentOnline: false, offlineSince: Date.now() };
+  state: LinkState = { ws: 'connecting', agentOnline: false, offlineSince: Date.now(), downSince: Date.now() };
   private ws: WebSocket | null = null;
   private ch: SecureChannel;
   private queue: { env: RelayFrame; at: number; onDrop: () => void }[] = [];
@@ -30,7 +31,9 @@ export class Link {
 
   start() { this.stopped = false; this.connect(); window.addEventListener('online', this.nudge); document.addEventListener('visibilitychange', this.nudge); }
   stop() { this.stopped = true; if (this.timer) clearTimeout(this.timer); this.ws?.close(); window.removeEventListener('online', this.nudge); document.removeEventListener('visibilitychange', this.nudge); }
-  private nudge = () => { if (!this.stopped && document.visibilityState !== 'hidden' && this.ws?.readyState !== WebSocket.OPEN) { this.attempt = 0; this.ws?.close(); this.connect(); } };
+  /** Connect again right now instead of waiting for the back-off ("Try again", or coming back from the Tailscale app). */
+  retry() { if (this.stopped) return; this.attempt = 0; this.ws?.close(); this.connect(); }
+  private nudge = () => { if (document.visibilityState !== 'hidden' && this.ws?.readyState !== WebSocket.OPEN) this.retry(); };
 
   private connect() {
     if (this.stopped) return;
@@ -38,11 +41,11 @@ export class Link {
     this.set({ ws: 'connecting' });
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/phone`);
     this.ws = ws;
-    ws.onopen = () => { this.attempt = 0; this.set({ ws: 'open' }); this.flush(); };
+    ws.onopen = () => { this.attempt = 0; this.set({ ws: 'open', downSince: null }); this.flush(); };
     ws.onmessage = (e) => { try { this.onFrame(JSON.parse(String(e.data)) as RelayFrame); } catch { /* ignore */ } };
     ws.onclose = (e) => {
       if (this.ws !== ws) return;
-      this.set({ ws: 'closed' });
+      this.set({ ws: 'closed', downSince: this.state.downSince ?? Date.now() });
       if (e.code === 4403 || e.code === 4401) { if (e.code === 4403) this.onRevoked(); return; }
       if (this.stopped) return;
       const delay = Math.min(30_000, 1000 * 2 ** this.attempt++) * (0.5 + Math.random() / 2);

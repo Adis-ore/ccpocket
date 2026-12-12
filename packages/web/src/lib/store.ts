@@ -46,7 +46,7 @@ export const newReqId = () => `r${Date.now().toString(36)}${(seq++).toString(36)
 
 export const useStore = create<State>((set, get) => ({
   phase: 'boot', identity: null, link: null,
-  linkState: { ws: 'connecting', agentOnline: false, offlineSince: null },
+  linkState: { ws: 'connecting', agentOnline: false, offlineSince: null, downSince: null },
   agentName: 'your PC', genericPush: false, projects: [], recent: [], events: [], toasts: [], banner: null,
 
   async boot() {

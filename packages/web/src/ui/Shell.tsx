@@ -2,15 +2,21 @@ import { useEffect } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Unlock } from './Unlock';
+import { Unreachable } from './Unreachable';
 
 export const autoLockMs = (): number => { try { return Number(localStorage.getItem('ccp.autolock') ?? 120_000); } catch { return 120_000; } };
 
 function ConnectionBar() {
-  const { linkState: s } = useStore();
-  if (s.ws !== 'open') return <div className="bar warn" role="status" data-testid="conn">Reconnecting…</div>;
+  const { linkState: s, link } = useStore();
+  if (s.ws !== 'open') {
+    // Several seconds without getting through: the phone can't reach the PC at all, so say why and offer the fix.
+    if (s.downSince !== null && Date.now() - s.downSince > 8000) return <Unreachable onRetry={() => link?.retry()} />;
+    return <div className="bar warn" role="status" data-testid="conn">Reconnecting…</div>;
+  }
   if (!s.agentOnline) {
+    // The relay answers (so the PC is reachable) but ccpocket's agent on it does not.
     const long = s.offlineSince && Date.now() - s.offlineSince > 40_000;
-    return <div className={`bar ${long ? 'bad' : 'warn'}`} role="status" data-testid="conn">{long ? 'PC offline — check that it is on and awake' : 'Connecting to your PC…'}</div>;
+    return <div className={`bar ${long ? 'bad' : 'warn'}`} role="status" data-testid="conn">{long ? 'ccpocket on your PC is not answering. Check the PC is awake, or run: ccpocket restart' : 'Connecting to your PC…'}</div>;
   }
   return null;
 }

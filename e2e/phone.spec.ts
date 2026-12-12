@@ -73,11 +73,33 @@ test('pair, unlock, run a prompt, finish event, lock, step-up, revoke', async ({
   await page.getByTestId('push').click();
   await expect.poll(remoteRefs, { timeout: 20_000 }).toContain('main');
 
-  // ---- auto-lock after inactivity hides everything ----
+  // ---- PC unreachable (Tailscale off on the phone): say so and offer the fix instead of "Failed to fetch" ----
+  // __blockWs lets the test make only the live link fail (points it at a closed port) while the API still works.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __blockWs?: boolean; WebSocket: typeof WebSocket };
+    const Real = w.WebSocket;
+    w.WebSocket = class extends Real {
+      constructor(url: string | URL, protocols?: string | string[]) { super(w.__blockWs ? 'ws://127.0.0.1:9/' : url, protocols); }
+    };
+  });
+  const blockLink = (on: boolean) => page.evaluate((v) => { (window as unknown as { __blockWs: boolean }).__blockWs = v; }, on);
   await page.goto(stack.origin + '/app');
   await expect(page.getByTestId('locked')).toBeVisible(); // a fresh load always starts locked
+  await page.context().setOffline(true);
   await page.getByTestId('unlock-passkey').click();
+  await expect(page.getByTestId('unreachable')).toContainText("Can't reach your PC");
+  await expect(page.getByTestId('open-tailscale')).toHaveAttribute('href', /^intent:.*package=com\.tailscale\.ipn/);
+  await page.context().setOffline(false);
+  await blockLink(true);
+  await page.getByTestId('retry').click(); // the PC answers again: unlocked
+  await expect(page.getByTestId('locked')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('unreachable')).toBeVisible({ timeout: 20_000 }); // ...but the live link can't get through
+  await blockLink(false);
+  await page.getByTestId('retry').click();
   await expect(page.getByTestId('project-card')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByTestId('unreachable')).toHaveCount(0);
+
+  // ---- auto-lock after inactivity hides everything ----
   await page.evaluate(() => localStorage.setItem('ccp.autolock', '1500'));
   await page.mouse.click(5, 5); // any input re-arms the timer with the new value
   await page.waitForTimeout(2500); // then no input -> locks

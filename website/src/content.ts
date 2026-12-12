@@ -30,6 +30,7 @@ export const FAQ = [
   { q: 'Does it cost anything?', a: 'No. It runs on your PC and uses free Tailscale to reach your phone. Nothing in it needs a paid plan.' },
   { q: 'Does my PC have to stay on?', a: 'Yes, awake and online. ccpocket doctor warns you if sleep or lid-close settings would cut you off.' },
   { q: 'Does it work with other editors or AI tools?', a: 'No. It is built for Claude Code and VS Code only.' },
+  { q: 'Which computers does it run on?', a: 'Linux is the tested system. Windows and macOS have service support but are experimental.' },
   { q: 'Is it from Anthropic or Microsoft?', a: 'No, it is an independent open source project and is not affiliated with Anthropic or Microsoft.' },
   { q: 'Something is broken. Where do I look?', a: 'Run ccpocket doctor, then ccpocket logs. Still stuck? Open an issue on GitHub.' },
 ];
