@@ -15,7 +15,7 @@ const ctx = () => makeContext('/x', { log() {}, addProject: () => ({ ok: true })
 describe('plugins', () => {
   it('loads valid plugins and reports bad ones without throwing', () => {
     const root = mkdtempSync(join(tmpdir(), 'ccp-plug-'));
-    plugin(root, 'good', { name: 'Good', actions: [{ id: 'go', label: 'Go', fields: [{ name: 'idea', label: 'Idea', kind: 'textarea', required: true }] }] });
+    plugin(root, 'good', { name: 'Good', actions: [{ id: 'go', label: 'Go', fields: [{ name: 'text', label: 'Text', kind: 'textarea', required: true }] }] });
     plugin(root, 'bad', { nope: true });
     plugin(root, 'Escape', { name: 'x', actions: [] });
     const r = loadPlugins(root);
@@ -27,12 +27,12 @@ describe('plugins', () => {
   });
   it('runs an action with cleaned values and enforces required fields', async () => {
     const root = mkdtempSync(join(tmpdir(), 'ccp-plug-'));
-    plugin(root, 'good', { name: 'Good', actions: [{ id: 'go', label: 'Go', fields: [{ name: 'idea', label: 'Idea', required: true }] }] });
+    plugin(root, 'good', { name: 'Good', actions: [{ id: 'go', label: 'Go', fields: [{ name: 'text', label: 'Text', required: true }] }] });
     const p = loadPlugins(root).plugins[0]!;
-    await expect(runPlugin(p, 'go', { idea: '  ' }, ctx())).rejects.toThrow(/required/);
+    await expect(runPlugin(p, 'go', { text: '  ' }, ctx())).rejects.toThrow(/required/);
     await expect(runPlugin(p, 'nope', {}, ctx())).rejects.toThrow(/unknown action/);
-    const r = await runPlugin(p, 'go', { idea: ' hi ', extra: 'ignored' }, ctx());
-    expect(r.text).toBe('go:{"idea":"hi"}');
+    const r = await runPlugin(p, 'go', { text: ' hi ', extra: 'ignored' }, ctx());
+    expect(r.text).toBe('go:{"text":"hi"}');
   });
   it('refuses a main file outside the plugin folder', () => {
     const root = mkdtempSync(join(tmpdir(), 'ccp-plug-'));

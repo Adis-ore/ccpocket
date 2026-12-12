@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins add your own buttons and forms to the phone app and can create projects and start Claude sessions. **Nothing ships with ccpocket**: people who do not install a plugin never see one. Keep private workflows (for example an "idea factory") in your own private repo and link it into the plugin folder.
+Plugins add your own buttons and forms to the phone app and can create projects and start Claude sessions. **Nothing ships with ccpocket**: people who do not install a plugin never see one. Keep private workflows in your own private repo and link them into the plugin folder.
 
 ## Install
 
