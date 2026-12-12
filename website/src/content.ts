@@ -11,12 +11,12 @@ export const AUTHOR = {
 export const NPM_PUBLISHED = false;
 
 export const FEATURES = [
-  { title: 'See every project', text: 'Every folder open in VS Code shows up with a live status: working, needs you, finished or idle.' },
-  { title: 'The real terminal', text: "Not a chat clone. You get the actual Claude Code session: type prompts, answer permission questions, interrupt, scroll the history." },
-  { title: 'Quick keys', text: 'Esc, Tab, Shift+Tab, Ctrl+C, arrows, Enter and 1/2/3 sit under your thumb for answering prompts fast.' },
-  { title: 'Git from your phone', text: 'Review changes, commit, push and pull. Nothing destructive: no force-push, no reset, no clean.' },
-  { title: 'Push notifications', text: 'Get pinged when Claude finishes or needs you, and only when you are not already looking at that project.' },
-  { title: 'Locked to you', text: 'Fingerprint or face unlock via passkey, with an optional password. Risky actions ask again.' },
+  { title: 'See every project', tag: 'Live status for each one.', text: 'Every folder open in VS Code shows up with a live status: working, needs you, finished or idle.' },
+  { title: 'The real terminal', tag: 'Not a chat clone.', text: "Not a chat clone. You get the actual Claude Code session: type prompts, answer permission questions, interrupt, scroll the history." },
+  { title: 'Quick keys', tag: 'Answer prompts with one thumb.', text: 'Esc, Tab, Shift+Tab, Ctrl+C, arrows, Enter and 1/2/3 sit under your thumb for answering prompts fast.' },
+  { title: 'Git from your phone', tag: 'Nothing destructive.', text: 'Review changes, commit, push and pull. Nothing destructive: no force-push, no reset, no clean.' },
+  { title: 'Push notifications', tag: 'Only when it matters.', text: 'Get pinged when Claude finishes or needs you, and only when you are not already looking at that project.' },
+  { title: 'Locked to you', tag: 'Your fingerprint, your face.', text: 'Fingerprint or face unlock via passkey, with an optional password. Risky actions ask again.' },
 ];
 
 export const SECURITY = [
