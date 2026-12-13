@@ -69,7 +69,7 @@ test.describe('desktop', () => {
     expect(await wheelTaken(page)).toBe(true); // (this nudges the page 100 px further; the checks below jump anyway)
 
     // each feature has its own screen, and the phone sits on the other half of the window from the text
-    for (const [k, want] of ['projects', 'terminal', 'keys', 'git', 'push', 'lock'].entries()) {
+    for (const [k, want] of ['projects', 'terminal', 'keys', 'git', 'push', 'lock', 'share', 'limit'].entries()) {
       const id = k === 0 ? 'features' : `feature-${k + 1}`;
       await centre(page, id);
       await expect.poll(() => scene(page)).toBe(want);

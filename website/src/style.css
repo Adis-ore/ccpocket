@@ -64,11 +64,16 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .ph-file { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: .78rem; }
 .ph-file b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--ink); font-size: .7rem; } .ph-file b.mod { background: var(--violet); } .ph-file b.add { background: var(--aqua); } .ph-file small { color: var(--dim); }
 .ph-row { display: flex; gap: 6px; margin-top: auto; } .ph-btn { flex: 1; text-align: center; padding: 11px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); font-size: .8rem; font-weight: 600; } .ph-btn.solid { background: var(--violet); border-color: var(--violet); color: var(--ink); }
+.ph-feed { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: .74rem; align-content: start; }
+.ph-feed p { margin: 0; display: flex; gap: 8px; } .ph-feed small { color: var(--dim); font-family: var(--mono); }
+.scene.on .ph-feed p { animation: feedIn .6s var(--settle) both; animation-delay: calc(.3s + var(--k, 0) * .35s); }
+.ph-wait { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--violet); color: var(--soft); font-size: .76rem; }
 .lockscreen { text-align: center; padding: 34px 0 18px; } .lockscreen b { display: block; font-size: 3rem; font-weight: 200; letter-spacing: -.02em; line-height: 1.2; } .lockscreen small { color: var(--dim); }
 .notif { display: flex; gap: 10px; align-items: center; padding: 11px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel2); font-size: .78rem; line-height: 1.45; opacity: 0; transform: translateY(-14px); }
 .notif i { font-style: normal; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--violet); color: var(--ink); font-weight: 700; font-size: .7rem; flex: none; } .notif small { display: block; color: var(--dim); } .notif.n2 i { background: var(--aqua); }
 .scene.on .notif { animation: notifIn .7s var(--settle) .3s forwards; } .scene.on .n2 { animation-delay: .8s; }
 @keyframes notifIn { to { opacity: 1; transform: none; } }
+@keyframes feedIn { from { opacity: 0; transform: translateY(6px); } }
 .fp { margin: 60px auto 18px; width: 96px; height: 96px; border-radius: 50%; border: 3px solid var(--violet); display: grid; place-items: center; }
 .fp span { width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--aqua); box-shadow: 0 0 0 10px var(--ink), 0 0 0 13px var(--line); }
 .scene.on .fp { animation: fp 2.4s ease-in-out infinite; } @keyframes fp { 50% { transform: scale(1.08); } }

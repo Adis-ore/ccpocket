@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { AUTHOR, BEATS, FAQ, FEATURES, INSTALL, NPM_PUBLISHED, REPO, SECURITY, WHAT } from './content';
 import { Mark, Phone3D } from './Phone3D';
-import { SCENES } from './scenes';
 import { runStage } from './stage';
 
 /* ------------------------------------------------------------------------------------------------------------------
@@ -54,7 +53,7 @@ function InstallSteps() {
         <div className="install-btns"><button className="pillbtn" type="button" onClick={copyMain}>Copy install command</button><span className="note" role="status">{note}</span></div>
       </>) },
     { title: 'Check and set up', body: <><CodeBlock code={INSTALL.setup} copyText={'ccpocket doctor\nccpocket init'} /><p>Update later with <C>ccpocket update</C>.</p></> },
-    { title: 'Pair your phone', body: <p>Open your phone camera, scan the QR code, create your passkey, then check that the 4-digit code on the phone matches your terminal and type <C>y</C>. Leave <C>ccpocket pair</C> running until it finishes.</p> },
+    { title: 'Pair your phone', body: <p>Open your phone camera, scan the QR code, create your passkey, then check that the 4-digit code on the phone matches your terminal and type <C>y</C>. Leave <C>ccpocket pair</C> running until it finishes. Only want to share projects with friends? Run <C>ccpocket init --no-pair</C> and skip this.</p> },
     { title: 'Add to home screen', body: <p>In your phone browser use <b>Share → Add to Home Screen</b> (iPhone) or <b>⋮ → Install app</b> (Android), then turn on notifications in Settings.</p> },
   ];
   return (
@@ -111,7 +110,7 @@ export function App() {
 
         {FEATURES.map((f, k) => (
           <section key={f.title} id={k === 0 ? 'features' : `feature-${k + 1}`} className={`sec ${k % 2 ? 'l' : 'r'}`}
-            data-pose={`f${k}`} data-scene={SCENES[k]} data-chapter="features" tabIndex={-1}>
+            data-pose={`f${k}`} data-scene={f.scene} data-chapter="features" tabIndex={-1}>
             <div className="txt">
               <p className="lbl rv">Feature <b>0{k + 1}</b> / 0{FEATURES.length}</p>
               <h2 className="rv" style={d(1)}>{f.title}. <span className="dim">{f.tag}</span></h2>
