@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       # Install exactly what the lockfile pins, with no install scripts; then run only the three that are approved in
       # package.json "allowScripts" (native builds and esbuild's binary).
