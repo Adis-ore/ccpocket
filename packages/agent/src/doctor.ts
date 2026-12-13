@@ -12,7 +12,11 @@ const ver = (cmd: string, args = ['--version']) => { try { return execFileSync(c
 export async function runDoctor(): Promise<Check[]> {
   const out: Check[] = [];
   const add = (c: Check) => out.push(c);
-  const cfg = loadConfig(); const dev = loadDevice();
+  let cfg: ReturnType<typeof loadConfig>; let dev: ReturnType<typeof loadDevice>;
+  try { cfg = loadConfig(); dev = loadDevice(); } catch (e) {
+    add({ name: 'ccpocket files', level: 'fail', detail: (e as Error).message, fix: 'Fix the file named above, or move it away and run: ccpocket init' });
+    return out;
+  }
 
   const nodeMajor = Number(process.versions.node.split('.')[0]);
   add(nodeMajor >= 22 ? { name: 'Node.js', level: 'ok', detail: `v${process.versions.node}` } : { name: 'Node.js', level: 'fail', detail: `v${process.versions.node} (need 22+)`, fix: 'Install Node 22 or newer: https://nodejs.org (Arch: sudo pacman -S nodejs npm)' });
@@ -25,7 +29,7 @@ export async function runDoctor(): Promise<Check[]> {
   add(code ? { name: 'code (VS Code CLI)', level: 'ok', detail: code } : { name: 'code (VS Code CLI)', level: 'warn', detail: 'not found', fix: 'In VS Code run “Shell Command: Install ‘code’ command in PATH” (Windows: tick it in the installer). The VS Code companion extension needs it.' });
 
   // hooks
-  try { const p = planInstall(); add(p.changed ? { name: 'Claude Code hooks', level: 'warn', detail: `not installed in ${claudeSettingsPath()}`, fix: 'Run: ccpocket hooks install' } : { name: 'Claude Code hooks', level: 'ok', detail: 'installed' }); }
+  try { const p = planInstall(); add(p.changed ? { name: 'Claude Code hooks', level: 'warn', detail: `missing or out of date in ${claudeSettingsPath()}`, fix: 'Run: ccpocket hooks install' } : { name: 'Claude Code hooks', level: 'ok', detail: 'installed' }); }
   catch (e) { add({ name: 'Claude Code hooks', level: 'fail', detail: (e as Error).message, fix: `Fix the JSON in ${claudeSettingsPath()}` }); }
 
   // service + relay
@@ -52,6 +56,10 @@ export async function runDoctor(): Promise<Check[]> {
     }
   }
 
+  // clock
+  const skew = await clockSkew(cfg.relayUrl);
+  if (skew !== null) add(Math.abs(skew) <= MAX_CLOCK_SKEW_MS ? { name: 'Clock', level: 'ok', detail: `within ${Math.max(1, Math.round(Math.abs(skew) / 1000))} s of the relay` } : { name: 'Clock', level: 'fail', detail: `${Math.round(skew / 60_000)} minutes off the relay's clock; sharing is refused until it is fixed`, fix: 'Turn on network time (Linux: timedatectl set-ntp true)' });
+
   // sleep
   if (process.platform === 'linux') {
     const masked = (() => { try { return execFileSync('systemctl', ['is-enabled', 'sleep.target'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return String((e as { stdout?: string }).stdout ?? '').trim(); } })();
@@ -59,6 +67,25 @@ export async function runDoctor(): Promise<Check[]> {
   } else if (process.platform === 'win32') add({ name: 'PC sleep', level: 'warn', detail: 'check power settings', fix: 'Settings → System → Power → set “Sleep” to Never when plugged in; lid close action: Do nothing.' });
   else add({ name: 'PC sleep', level: 'warn', detail: 'check power settings', fix: 'Run: sudo pmset -c sleep 0   (or System Settings → Battery → prevent automatic sleeping)' });
   return out;
+}
+
+/** Most a clock may be off before ccpocket refuses to share (invites and time limits depend on it). */
+export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+/**
+ * How far this PC's clock is from the relay's (its Date header), or null when it cannot be measured or the relay runs
+ * on this PC (then both use the same clock and cannot disagree).
+ */
+export async function clockSkew(relayUrl: string, fetchImpl: typeof fetch = fetch): Promise<number | null> {
+  let host = '';
+  try { host = new URL(relayUrl).hostname; } catch { return null; }
+  if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) return null;
+  try {
+    const t0 = Date.now();
+    const res = await fetchImpl(relayUrl.replace(/\/$/, '') + '/healthz', { signal: AbortSignal.timeout(10_000) });
+    const date = Date.parse(res.headers.get('date') ?? '');
+    if (Number.isNaN(date)) return null;
+    return Math.round((t0 + Date.now()) / 2) - date;
+  } catch { return null; }
 }
 
 export function printChecks(cs: Check[]): boolean {

@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { buildPairUrl } from '@ccpocket/shared';
+import { ShareMode, buildPairUrl } from '@ccpocket/shared';
 import type { Agent } from './agent.js';
 import { relayHttp } from './relay-client.js';
 
@@ -30,7 +30,11 @@ export async function startLocalServer(agent: Agent, token: string, onStop: () =
     try {
       const body = req.method === 'POST' ? await readBody(req) : {};
       if (req.method === 'POST' && url.pathname.startsWith('/hook/')) {
-        const payload = z.object({ cwd: z.string().optional(), message: z.string().optional() }).passthrough().parse(body);
+        // Claude Code may change a field's shape between versions; turn odd values into text instead of dropping the event.
+        const s = z.unknown().transform((v): string | undefined => (v == null ? undefined : (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 64 * 1024))).optional();
+        const payload = z.object({
+          cwd: s, message: s, notification_type: s, transcript_path: s, error: s, error_details: s, last_assistant_message: s,
+        }).parse(body);
         return send(200, agent.onHook(url.pathname.slice(6), payload));
       }
       switch (`${req.method} ${url.pathname}`) {
@@ -61,6 +65,33 @@ export async function startLocalServer(agent: Agent, token: string, onStop: () =
           return send(200, { pending: got });
         }
         case 'POST /pair/decide': { const b = z.object({ pairingId: z.string(), approve: z.boolean() }).parse(body); return send(200, { ok: agent.decidePair(b.pairingId, b.approve) }); }
+        // ---- guest sharing (CLI) ----
+        case 'GET /shares': return send(200, { shares: agent.shares.list(), active: agent.shares.activeIds(), joins: agent.shares.pendingJoins() });
+        case 'POST /shares/start': { const b = z.object({ id: z.string().max(40) }).parse(body); return send(200, await agent.shares.start(b.id)); }
+        case 'POST /shares/end': { const b = z.object({ id: z.string().max(40) }).parse(body); await agent.shares.end(b.id, 'ended on your PC'); return send(200, { ok: true }); }
+        case 'POST /shares/role': { const b = z.object({ id: z.string().max(40), mode: ShareMode }).parse(body); return send(200, agent.shares.setMode(b.id, b.mode, 'on your PC')); }
+        case 'POST /shares/decide': { const b = z.object({ joinId: z.string().max(64), approve: z.boolean() }).parse(body); return send(200, { ok: agent.shares.decide(b.joinId, b.approve, 'on your PC') }); }
+        case 'GET /shares/watch': {
+          // long poll for `ccpocket share watch`: new events and join requests of one share
+          const id = url.searchParams.get('id') ?? '';
+          const since = Number(url.searchParams.get('since') ?? 0);
+          const wait = Math.min(Number(url.searchParams.get('wait') ?? 25), 55) * 1000;
+          const now = () => ({ events: agent.shares.events(id, since), joins: agent.shares.pendingJoins(id), active: agent.shares.activeIds().includes(id) });
+          let r = now();
+          if (!r.events.length && r.active) {
+            await new Promise<void>((resolve) => {
+              const done = () => { clearTimeout(t); agent.shares.off('event', onEv); agent.shares.off('join', onEv); resolve(); };
+              const onEv = (e: { shareId: string }) => { if (e.shareId === id) done(); };
+              const t = setTimeout(done, wait);
+              agent.shares.on('event', onEv); agent.shares.on('join', onEv);
+              req.on('close', done);
+            });
+            r = now();
+          }
+          return send(200, r);
+        }
+        case 'POST /panic': return send(200, await agent.panic('ccpocket panic on your PC'));
+        case 'POST /rotate': return send(200, await agent.rotate());
         case 'POST /stop': send(200, { ok: true }); setTimeout(onStop, 50); return;
         default: return send(404, { error: 'not found' });
       }

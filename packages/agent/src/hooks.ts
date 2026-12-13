@@ -8,7 +8,8 @@ type Json = Record<string, unknown>;
 interface HookEntry { type?: string; command?: string }
 interface Group { matcher?: string; hooks?: HookEntry[] }
 
-export const HOOK_EVENTS = ['Stop', 'Notification'] as const;
+/** Stop: a turn finished. StopFailure: a turn ended on a usage limit or an API error. Notification: Claude waits for you. */
+export const HOOK_EVENTS = ['Stop', 'StopFailure', 'Notification'] as const;
 const isOurs = (h: HookEntry) => typeof h.command === 'string' && h.command.includes(BRAND.hookMarker);
 
 export function hookCommandFor(event: string, node = process.execPath, cli = process.argv[1] ?? 'ccpocket'): string {

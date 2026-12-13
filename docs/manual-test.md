@@ -11,5 +11,9 @@ Free path: Tailscale on the PC **and** the phone (same account). See `docs/deplo
 7. **Revoke.** `ccpocket devices`, then `ccpocket devices revoke <id>`. ✔ The phone is thrown out at once and cannot unlock again.
 8. **Lock.** Leave the app 2 minutes, or switch apps. ✔ It is locked and shows no project content.
 9. **Uninstall (optional).** `ccpocket uninstall` ✔ your `~/.claude/settings.json` is byte-for-byte what it was before `init` (a timestamped backup also stays next to it).
+10. **Share.** `ccpocket share <project> --guest Test --mode edit+run`. Open the invite link on another device (not on your tailnet), type the code. ✔ The PC and the phone ask you to allow it; after yes the guest sees the files, can save, and the terminal runs inside the container. Your app shows each action live. `ccpocket share end <id>` ✔ the guest page says it ended, `tailscale funnel status` shows nothing; `ccpocket share review <id>` then `apply` ✔ a new branch `share/test-<date>`, your branch unchanged.
+11. **Panic.** In the app: Sharing & security → Panic → tap again → fingerprint. ✔ Every share ends, the app locks, the fingerprint unlocks it again; `ccpocket audit` shows the panic and ends with "chain intact".
+12. **Lockout and alerts (optional, only if you set a password).** Type a wrong password 3 times (waiting as asked). ✔ An alert arrives. `ccpocket unlock` resets it.
+13. **Rotate (optional, you will pair again).** `ccpocket rotate`. ✔ The phone is thrown out; scanning the new QR code pairs it again.
 
 Also check: `ccpocket status`, `ccpocket logs`, `ccpocket restart`, and that turning the PC's Wi-Fi off and on brings the phone back from “PC offline”.

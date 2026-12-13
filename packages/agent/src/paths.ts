@@ -7,6 +7,9 @@ export const configPath = () => join(home(), 'config.json');
 export const devicePath = () => join(home(), 'device.json');
 export const localPath = () => join(home(), 'local.json');
 export const logDir = () => join(home(), 'logs');
+/** One folder per guest share: share.json, the sandbox copy (work/), the pristine snapshot (base.git) and changes.patch. */
+export const sharesDir = () => join(home(), 'shares');
+export const auditPath = () => join(home(), 'audit.log');
 /** Claude Code's own config dir (never read for credentials; only session metadata). */
 export const claudeDir = () => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
 export const claudeProjectsDir = () => join(claudeDir(), 'projects');

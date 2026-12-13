@@ -4,7 +4,8 @@ import { pino } from 'pino';
 import { randomToken } from '@ccpocket/shared';
 import { Agent } from './agent.js';
 import { startLocalServer } from './local-server.js';
-import { loadConfig, loadDevice, saveLocal } from './store.js';
+import { loadConfig, loadDevice, loadLocal, saveLocal } from './store.js';
+import { appendAudit } from './audit.js';
 import { localPath, logDir } from './paths.js';
 import { localCall } from './local-client.js';
 
@@ -16,19 +17,30 @@ export function makeLogger(toFile = true) {
   return pino({ level: process.env.CCPOCKET_LOG ?? 'info' }, pino.destination({ dest: file, sync: false, mkdir: true }));
 }
 
+/** Replace every secret value (16+ characters) in a log line. */
+export function redactSecrets(text: string, secrets: string[]): string {
+  let t = text;
+  for (const s of secrets) if (s && s.length >= 16) t = t.split(s).join('[secret]');
+  return t;
+}
+
 /** Run the background agent in this process (what the system service executes). */
 export async function runService(opts: { toFile?: boolean } = {}): Promise<{ agent: Agent; stop: () => Promise<void> }> {
   const device = loadDevice();
   if (!device) throw new Error('not set up: run `ccpocket init` first');
   if (await localCall('GET', '/status').then(() => true).catch(() => false)) throw new Error('ccpocket is already running');
   const config = loadConfig();
+  // local.json is removed on a clean stop: still there means the last run ended by a crash, a forced kill or a power cut
+  const leftOver = loadLocal();
   const logger = makeLogger(opts.toFile ?? true);
+  const token = randomToken(32);
+  // secrets never reach the log file, even if an error message happens to carry one (read live: rotate updates `device` in place)
+  const line = (a: unknown[]) => redactSecrets(a.map(String).join(' '), [device.token, device.secretKey, token]);
   const log = {
-    info: (...a: unknown[]) => logger.info(a.map(String).join(' ')), warn: (...a: unknown[]) => logger.warn(a.map(String).join(' ')),
-    error: (...a: unknown[]) => logger.error(a.map(String).join(' ')), debug: (...a: unknown[]) => logger.debug(a.map(String).join(' ')),
+    info: (...a: unknown[]) => logger.info(line(a)), warn: (...a: unknown[]) => logger.warn(line(a)),
+    error: (...a: unknown[]) => logger.error(line(a)), debug: (...a: unknown[]) => logger.debug(line(a)),
   };
   const agent = new Agent(device, config, log);
-  const token = randomToken(32);
   let stopping = false;
   const stop = async () => {
     if (stopping) return; stopping = true;
@@ -39,5 +51,7 @@ export async function runService(opts: { toFile?: boolean } = {}): Promise<{ age
   saveLocal({ port: local.port, token, pid: process.pid });
   agent.start();
   log.info(`agent ${device.agentId} up, local port ${local.port}`);
+  appendAudit('agent.start', { pid: process.pid, afterUnexpectedStop: !!leftOver });
+  if (leftOver) agent.alert('agent-restart', 'ccpocket started again after an unexpected stop (a crash, a forced kill or a power cut). If you did not expect this, look at: ccpocket logs and ccpocket audit');
   return { agent, stop };
 }

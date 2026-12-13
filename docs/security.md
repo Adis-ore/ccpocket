@@ -27,12 +27,15 @@ Terminal output, your prompts, file names and contents, git output, project path
 
 ## Unlock and step-up
 - The app locks after inactivity (default 2 min), when it goes to the background, and on demand; locking wipes project data from memory and closes the connection.
-- Unlocking needs a WebAuthn passkey with user verification (fingerprint, face or screen lock). A password is an optional fallback (min. 10 chars, argon2id, 5 wrong tries lock it for 15 minutes); it can never pair a phone.
-- Push, pull, "Ask Claude to commit and push", revoking phones, setting a password and answering numbered prompts (digits) need a passkey check no older than 60 seconds. The relay refuses such envelopes otherwise.
+- Unlocking needs a WebAuthn passkey with user verification (fingerprint, face or screen lock). A password is an optional fallback (min. 10 chars, argon2id); it can never pair a phone. After each wrong password the next try waits longer (2 s, doubling, up to 15 minutes); after 10 in a row password sign-in is off until `ccpocket unlock` on the PC. Passkey checks are limited per address and per account.
+- Push, pull, "Ask Claude to commit and push", running plugins, revoking phones, setting a password, answering numbered prompts (digits), letting a guest in, changing a guest's role and Panic need a passkey check no older than 60 seconds. The relay refuses such envelopes otherwise.
 - The phone's secret key is stored in IndexedDB wrapped by a non-extractable AES-GCM key. (WebCrypto cannot hold X25519/XSalsa20 keys directly, so malware running inside the page itself could still use it.) It is wiped when the phone is revoked.
 
-## Revocation
-`ccpocket devices revoke <id>` or Settings → Revoke: the phone is disconnected immediately, its sessions, passkey and push subscription are deleted, and the agent forgets its key.
+## Revocation, panic, rotation
+- `ccpocket devices revoke <id>` or Settings → Revoke: the phone is disconnected immediately, its sessions, passkey and push subscription are deleted, and the agent forgets its key.
+- `ccpocket panic` or the Panic button (Sharing & security): ends every guest share, turns Funnel off, signs every phone out (they stay paired), closes every terminal.
+- `ccpocket rotate`: new key pair and relay token for the PC; every phone is removed and pairs again.
+- Alerts, the hash-chained audit log (`ccpocket audit`) and the full list of attackers and controls: [threat-model.md](threat-model.md).
 
 ## Limits (be honest with yourself)
 - Anyone who gets a pairing QR code **and** a `y` at your terminal can pair; keep the QR private for 5 minutes. Codes work once.

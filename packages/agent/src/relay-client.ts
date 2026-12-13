@@ -33,6 +33,8 @@ export class RelayClient extends EventEmitter<RelayEvents> {
     if (this.hb) clearInterval(this.hb);
     this.ws?.terminate();
   }
+  /** `ccpocket rotate`: use the new token from now on (the relay has already closed the old connection). */
+  setToken(token: string) { this.token = token; this.reconnectNow(); }
   /** Drop and reconnect now (network change, wake from sleep). */
   reconnectNow() {
     if (this.stopped) return;

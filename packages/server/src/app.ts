@@ -24,6 +24,15 @@ const SESSION_TTL = 30 * 24 * 3600_000;
 const STEP_UP_WINDOW = 60_000;
 const PAIR_TTL = 5 * 60_000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Wrong passwords in a row before password sign-in is switched off until `ccpocket unlock` on the PC. */
+export const PASSWORD_HARD_LOCK = 10;
+/** Wait after the n-th wrong password in a row: 2 s, 4 s, 8 s … at most 15 minutes. */
+export const passwordDelay = (failures: number) => Math.min(15 * 60_000, 1000 * 2 ** failures);
+/** Passkey sign-ins and step-ups per account, on top of the per-address limits. */
+export const PASSKEY_PER_ACCOUNT = { max: 30, windowMs: 10 * 60_000 };
+/** Browser features the app never uses. */
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), '
+  + 'magnetometer=(), gyroscope=(), accelerometer=(), display-capture=(), browsing-topics=()';
 
 const rand = (n = 32) => randomBytes(n).toString('base64url');
 function pairCode(): string {
@@ -60,7 +69,7 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
   const fastify = Fastify({
     logger: { level: cfg.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
     bodyLimit: 256 * 1024,
-    trustProxy: true,
+    trustProxy: cfg.trustProxy,
   });
   const pusher = new Pusher(db, cfg, fastify.log);
   const h = (t: string) => hashToken(cfg.sessionSecret, t);
@@ -77,17 +86,24 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     },
     strictTransportSecurity: secure,
     crossOriginEmbedderPolicy: false,
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'no-referrer' },
   });
   await fastify.register(fastifyCookie);
   await fastify.register(fastifyRateLimit, { global: true, max: 300, timeWindow: '1 minute' });
   await fastify.register(fastifyWebsocket, { options: { maxPayload: MAX_ENVELOPE_BYTES } });
 
-  // Strict CORS: no CORS headers are ever emitted; cross-origin browser requests are refused.
+  // Strict CORS: no CORS headers are ever emitted; cross-origin browser requests are refused. Browsers send Origin and
+  // Sec-Fetch-Site; the agent (not a browser) sends neither and signs in with its token instead.
   fastify.addHook('onRequest', async (req, reply) => {
+    reply.header('permissions-policy', PERMISSIONS_POLICY);
+    const api = req.url.startsWith('/api/'); const ws = req.url.startsWith('/ws/');
+    if (!api && !ws) return;
     const origin = req.headers.origin;
-    if (origin && origin !== cfg.origin && (req.url.startsWith('/api/') || req.url.startsWith('/ws/'))) {
-      return reply.code(403).send({ error: 'forbidden origin' });
-    }
+    if (origin && origin !== cfg.origin) return reply.code(403).send({ error: 'forbidden origin' });
+    const site = req.headers['sec-fetch-site'];
+    const write = req.method !== 'GET' && req.method !== 'HEAD';
+    if ((ws || write) && site !== undefined && site !== 'same-origin') return reply.code(403).send({ error: 'cross-site request refused' });
   });
   fastify.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message });
@@ -147,6 +163,24 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     reply.setCookie(SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_TTL / 1000 });
   }
   const limit = (max: number, timeWindow: string) => ({ config: { rateLimit: { max: max * cfg.rateLimitScale, timeWindow } } });
+
+  // ---- sign-in events: told to the user's PCs (audit log, alerts); per-account passkey limits ----
+  type SecurityNotice = { event: 'login' | 'step-up' | 'unlock-failed' | 'password-locked' | 'password-set'; phoneId?: string; method?: 'passkey' | 'password'; count?: number };
+  const security = (userId: string, n: SecurityNotice) => hub.broadcastAgents(userId, { t: 'security', ...n, at: Date.now() });
+  const failStreak = new Map<string, number>(); // failed unlocks in a row per account (passkey or password)
+  const unlockFailed = (userId: string, phoneId: string, method: 'passkey' | 'password') => {
+    const count = (failStreak.get(userId) ?? 0) + 1;
+    failStreak.set(userId, count);
+    security(userId, { event: 'unlock-failed', phoneId, method, count });
+  };
+  const passkeyTries = new Map<string, number[]>();
+  const passkeyTry = (userId: string) => {
+    const now = Date.now();
+    const recent = (passkeyTries.get(userId) ?? []).filter((t) => now - t < PASSKEY_PER_ACCOUNT.windowMs);
+    recent.push(now);
+    passkeyTries.set(userId, recent.slice(-PASSKEY_PER_ACCOUNT.max * cfg.rateLimitScale - 1));
+    if (recent.length > PASSKEY_PER_ACCOUNT.max * cfg.rateLimitScale) throw new HttpError(429, 'Too many fingerprint checks for this account. Wait a few minutes.');
+  };
 
   // ---- public config ----
   fastify.get('/api/config', async () => ({ vapidPublicKey: pusher.publicKey, rpId: cfg.rpId }));
@@ -283,6 +317,7 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     if (!key) throw new HttpError(401, 'unknown passkey');
     const phone = db.phoneById(key.phone_id);
     if (!phone || phone.revoked) throw new HttpError(401, 'phone revoked');
+    passkeyTry(key.user_id);
     let v;
     try {
       v = await verifyAuthenticationResponse({
@@ -290,10 +325,12 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
         credential: { id: key.id, publicKey: new Uint8Array(key.public_key), counter: key.counter, transports: JSON.parse(key.transports ?? '[]') },
         requireUserVerification: true,
       });
-    } catch { throw new HttpError(401, 'passkey verification failed'); }
-    if (!v.verified) throw new HttpError(401, 'passkey verification failed');
+    } catch { v = null; }
+    if (!v?.verified) { unlockFailed(key.user_id, key.phone_id, 'passkey'); throw new HttpError(401, 'passkey verification failed'); }
     db.setPasskeyCounter(key.id, v.authenticationInfo.newCounter);
+    failStreak.delete(key.user_id);
     startSession(reply, key.user_id, key.phone_id, true);
+    security(key.user_id, { event: 'login', phoneId: key.phone_id, method: 'passkey' });
     return { ok: true, phoneId: key.phone_id };
   });
 
@@ -313,6 +350,7 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     if (ch.data?.sid !== s.hash) throw new HttpError(400, 'challenge mismatch');
     const key = db.passkeyById(String(b.response.id));
     if (!key || key.phone_id !== s.phone_id) throw new HttpError(401, 'unknown passkey');
+    passkeyTry(s.user_id);
     let v;
     try {
       v = await verifyAuthenticationResponse({
@@ -320,11 +358,13 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
         credential: { id: key.id, publicKey: new Uint8Array(key.public_key), counter: key.counter, transports: JSON.parse(key.transports ?? '[]') },
         requireUserVerification: true,
       });
-    } catch { throw new HttpError(401, 'passkey verification failed'); }
-    if (!v.verified) throw new HttpError(401, 'passkey verification failed');
+    } catch { v = null; }
+    if (!v?.verified) { unlockFailed(s.user_id, s.phone_id, 'passkey'); throw new HttpError(401, 'passkey verification failed'); }
     db.setPasskeyCounter(key.id, v.authenticationInfo.newCounter);
+    failStreak.delete(s.user_id);
     const at = Date.now();
     db.setStepUp(s.hash, at);
+    security(s.user_id, { event: 'step-up', phoneId: s.phone_id });
     return { ok: true, validUntil: at + STEP_UP_WINDOW };
   });
 
@@ -334,16 +374,24 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     const user = phone && !phone.revoked ? db.userById(phone.user_id) : undefined;
     const fail = () => new HttpError(401, 'wrong password');
     if (!phone || !user || !user.password_hash) throw fail();
-    if (user.locked_until > Date.now()) throw new HttpError(429, 'too many attempts; try again later');
+    const switchedOff = 'Password sign-in is switched off after too many wrong tries. Unlock with your fingerprint, or run "ccpocket unlock" on your PC.';
+    if (user.password_locked) throw new HttpError(423, switchedOff);
+    const now = Date.now();
+    if (user.locked_until > now) throw new HttpError(429, `Too many wrong tries. Wait ${Math.ceil((user.locked_until - now) / 1000)} seconds, then try again.`);
     let ok = false;
     try { ok = await argonVerify(user.password_hash, b.password); } catch { ok = false; }
     if (!ok) {
-      if (user.failed_count + 1 >= 5) db.recordPasswordFailure(user.id, Date.now() + 15 * 60_000, true);
-      else db.recordPasswordFailure(user.id, null, false);
+      const n = user.failed_count + 1;
+      const hard = n >= PASSWORD_HARD_LOCK;
+      db.recordPasswordFailure(user.id, n, hard ? 0 : now + passwordDelay(n), hard);
+      unlockFailed(user.id, phone.id, 'password');
+      if (hard) { security(user.id, { event: 'password-locked', phoneId: phone.id, count: n }); throw new HttpError(423, `Wrong password. ${switchedOff}`); }
       throw fail();
     }
     db.clearPasswordFailures(user.id);
+    failStreak.delete(user.id);
     startSession(reply, user.id, phone.id, false);
+    security(user.id, { event: 'login', phoneId: phone.id, method: 'password' });
     return { ok: true, phoneId: phone.id };
   });
 
@@ -351,6 +399,7 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     const s = requireStepUp(req);
     const b = parse(z.object({ password: z.string().min(10).max(200) }), req.body);
     db.setPassword(s.user_id, await argonHash(b.password));
+    security(s.user_id, { event: 'password-set', phoneId: s.phone_id });
     return { ok: true };
   });
 
@@ -396,6 +445,36 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
     const a = requireAgent(req);
     if (!a.user_id) return { phones: [] };
     return { phones: db.phonesOfUser(a.user_id).map((p) => ({ id: p.id, name: p.name, lastSeen: p.last_seen, online: hub.phones.has(p.id) })) };
+  });
+  // panic on the PC: sign every phone out at once (they stay paired)
+  fastify.post('/api/agent/sessions/revoke-all', limit(10, '1 minute'), async (req) => {
+    const a = requireAgent(req);
+    if (!a.user_id) return { ok: true, sessions: 0, phones: 0 };
+    const sessions = db.deleteSessionsOfUser(a.user_id);
+    const phones = hub.signOutPhones(a.user_id);
+    return { ok: true, sessions, phones };
+  });
+  // `ccpocket unlock` on the PC: password sign-in works again after a lockout
+  fastify.post('/api/agent/unlock', limit(10, '1 minute'), async (req) => {
+    const a = requireAgent(req);
+    if (!a.user_id) return { ok: true, wasLocked: false };
+    const u = db.userById(a.user_id);
+    const wasLocked = !!u && (u.password_locked === 1 || u.locked_until > Date.now());
+    db.clearPasswordFailures(a.user_id);
+    failStreak.delete(a.user_id); passkeyTries.delete(a.user_id);
+    return { ok: true, wasLocked };
+  });
+  // `ccpocket rotate`: a new token and public key for this PC. The old token stops working at once, and every phone is
+  // removed (sessions, passkeys, push): phones pinned the old key, so they pair again with a fresh QR code.
+  fastify.post('/api/agent/rotate', limit(5, '1 hour'), async (req) => {
+    const a = requireAgent(req);
+    const b = parse(z.object({ publicKey: z.string().min(40).max(50) }), req.body);
+    const token = rand(32);
+    db.rotateAgent(a.id, h(token), b.publicKey);
+    let phones = 0;
+    if (a.user_id) for (const p of db.phonesOfUser(a.user_id)) { revoke(a.user_id, p.id); phones++; }
+    hub.agents.get(a.id)?.ws.close(4401, 'token rotated');
+    return { token, phones };
   });
   fastify.delete<{ Params: { id: string } }>('/api/agent/phones/:id', async (req) => {
     const a = requireAgent(req);
@@ -482,7 +561,8 @@ export async function createApp(cfg: ServerConfig): Promise<App> {
       if (f.t === 'ping') { hub.send(socket, { t: 'ping' }); return; }
       if (f.t !== 'env' || f.env.from !== s.phone_id) return;
       const live = db.sessionByHash(conn.sessionHash!);
-      if (!live) { hub.send(socket, { t: 'revoked' }); socket.close(4401, 'session ended'); return; }
+      // an ended session (expired, signed out, panic) locks the app; only a revoked phone is told it was removed
+      if (!live) { socket.close(4401, 'session ended'); return; }
       if (f.env.kind === 'risky' && Date.now() - live.last_step_up > STEP_UP_WINDOW) {
         hub.send(socket, { t: 'error', code: 'step-up-required', message: 'fresh passkey check required' });
         return;

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ActivityEvent, AgentMsg, GitStatus, PhoneMsg, ProjectInfo, RecentProject } from '@ccpocket/shared';
+import type { ActivityEvent, AgentMsg, GitStatus, JoinRequest, PhoneMsg, ProjectInfo, RecentProject, SecurityAlert, ShareEvent, ShareInfo } from '@ccpocket/shared';
 import { Link, type LinkState } from './link';
 import { clearIdentity, loadIdentity, type Identity } from './identity';
 import { api } from './api';
@@ -15,9 +15,14 @@ interface State {
   linkState: LinkState;
   agentName: string;
   genericPush: boolean;
+  autoContinue: boolean;
   projects: ProjectInfo[];
   recent: RecentProject[];
   events: ActivityEvent[];
+  shares: ShareInfo[];
+  shareEvents: ShareEvent[];
+  joins: JoinRequest[];
+  alerts: SecurityAlert[];
   toasts: Toast[];
   banner: { text: string; projectId: string } | null;
   boot(): Promise<void>;
@@ -47,7 +52,7 @@ export const newReqId = () => `r${Date.now().toString(36)}${(seq++).toString(36)
 export const useStore = create<State>((set, get) => ({
   phase: 'boot', identity: null, link: null,
   linkState: { ws: 'connecting', agentOnline: false, offlineSince: null, downSince: null },
-  agentName: 'your PC', genericPush: false, projects: [], recent: [], events: [], toasts: [], banner: null,
+  agentName: 'your PC', genericPush: false, autoContinue: true, projects: [], recent: [], events: [], shares: [], shareEvents: [], joins: [], alerts: [], toasts: [], banner: null,
 
   async boot() {
     if (get().phase !== 'boot' && get().phase !== 'unpaired') return;
@@ -68,6 +73,7 @@ export const useStore = create<State>((set, get) => ({
       if (code === 'step-up-required') for (const [id, p] of pending) { clearTimeout(p.timer); pending.delete(id); p.reject(new Error(t)); }
     };
     link.onRevoked = () => void get().revoked();
+    link.onSignedOut = () => { get().lock(); get().toast('Signed out on this phone. Unlock to continue.'); };
     link.onMessage = (m) => handle(m, set, get);
     set({ identity, link, phase: 'ready', linkState: link.state });
     link.start();
@@ -78,14 +84,14 @@ export const useStore = create<State>((set, get) => ({
   lock() {
     get().link?.stop();
     // drop everything sensitive from memory while locked
-    set({ phase: get().identity ? 'locked' : 'unpaired', link: null, projects: [], recent: [], events: [], banner: null });
+    set({ phase: get().identity ? 'locked' : 'unpaired', link: null, projects: [], recent: [], events: [], shares: [], shareEvents: [], joins: [], alerts: [], banner: null });
     termListeners.clear();
   },
 
   async revoked() {
     get().link?.stop();
     await clearIdentity();
-    set({ phase: 'unpaired', identity: null, link: null, projects: [], recent: [], events: [] });
+    set({ phase: 'unpaired', identity: null, link: null, projects: [], recent: [], events: [], shares: [], shareEvents: [], joins: [], alerts: [] });
   },
 
   toast(text, kind = 'info') {
@@ -116,7 +122,7 @@ export const useStore = create<State>((set, get) => ({
 
 function handle(m: AgentMsg, set: (p: Partial<State> | ((s: State) => Partial<State>)) => void, get: () => State) {
   switch (m.t) {
-    case 'hello': set({ agentName: m.agentName, genericPush: m.genericPush }); break;
+    case 'hello': set({ agentName: m.agentName, genericPush: m.genericPush, autoContinue: m.autoContinue ?? true }); break;
     case 'projects': set({ projects: m.projects, recent: m.recent }); break;
     case 'project.update': set((s) => ({ projects: s.projects.some((p) => p.id === m.project.id) ? s.projects.map((p) => (p.id === m.project.id ? m.project : p)) : [...s.projects, m.project] })); break;
     case 'term.replay': termListeners.get(m.projectId)?.forEach((f) => f({ kind: 'replay', data: m.data })); break;
@@ -130,6 +136,12 @@ function handle(m: AgentMsg, set: (p: Partial<State> | ((s: State) => Partial<St
     }
     case 'activity': set({ events: m.events }); resolvePending(m.reqId, m); break;
     case 'result': resolvePending(m.reqId, m); break;
+    case 'shares': set({ shares: m.shares, shareEvents: m.events.slice(-200), joins: m.joins }); if (m.reqId) resolvePending(m.reqId, m); break;
+    case 'share.event': set((s) => ({ shareEvents: [...s.shareEvents, m.event].slice(-200) })); break;
+    case 'share.join': set((s) => ({ joins: [...s.joins.filter((j) => j.joinId !== m.join.joinId), m.join] })); break;
+    case 'share.join.done': set((s) => ({ joins: s.joins.filter((j) => j.joinId !== m.joinId) })); break;
+    case 'alert': set((s) => ({ alerts: [...s.alerts, m.alert].slice(-100) })); break;
+    case 'alerts': set({ alerts: m.alerts }); resolvePending(m.reqId, m); break;
     case 'warning': set((s) => ({ projects: s.projects.map((p) => (p.id === m.projectId ? { ...p, sharedSession: m.on } : p)) })); break;
   }
 }

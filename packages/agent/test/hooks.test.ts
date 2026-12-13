@@ -24,6 +24,7 @@ describe('hooks merge', () => {
     expect(twice).toEqual(once);
     expect(once.hooks.Stop).toHaveLength(2);
     expect(once.hooks.Notification).toHaveLength(1);
+    expect(once.hooks.StopFailure).toHaveLength(1);
     expect(once.hooks.PreToolUse).toEqual(base.hooks.PreToolUse);
     expect(once.model).toBe('opus');
   });

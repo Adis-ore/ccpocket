@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +28,7 @@ beforeAll(async () => {
   const device = await ensureDevice(srv.origin, 'test-pc');
   const cfg = loadConfig(); cfg.savedProjects = [project];
   const noop = () => undefined;
-  agent = new Agent(device, cfg, { info: noop, warn: noop, error: noop, debug: noop });
+  agent = new Agent(device, cfg, { info: noop, warn: noop, error: noop, debug: noop }, { stopSettleMs: 100 });
   agent.start();
 });
 afterAll(async () => { await agent.stop(); await srv.close(); rmSync(tmp, { recursive: true, force: true }); });
@@ -112,4 +112,43 @@ describe('agent with fake claude', () => {
     expect((await waitMsg('result', (m) => m.reqId === 'p1')).ok).toBe(false);
     ws.close();
   }, 40_000);
+
+  it('usage limits, and a Stop that a keep-going hook turned around, reach the phone correctly', async () => {
+    const { encodeProjectDir } = await import('../src/paths');
+    const pid = projectIdFor(project);
+    const card = () => agent.projects().find((p) => p.id === pid);
+    const pushes: string[] = [];
+    const spy = vi.spyOn(agent.relay, 'send').mockImplementation((f) => { if (f.t === 'notify') pushes.push(f.body); return true; });
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    try {
+      agent.onHook('StopFailure', { cwd: project, error: 'rate_limit', last_assistant_message: "You've hit your session limit · resets 3:45pm" });
+      expect(card()?.waiting?.resetsAt).toEqual(expect.any(Number));
+      expect(pushes.at(-1)).toMatch(/^Claude hit its usage limit in proj-a · resets (\w{3} )?3:45pm\. It continues after the reset\.$/);
+      // While it waits for the reset, Claude Code's idle reminder doesn't mean "needs you".
+      agent.onHook('Notification', { cwd: project, notification_type: 'idle_prompt', message: 'Claude is waiting for your input' });
+      expect(card()?.status).not.toBe('needs-you');
+      agent.onHook('Notification', { cwd: project, notification_type: 'quota_auto_resume_fired', message: '' });
+      expect(card()?.waiting ?? null).toBeNull();
+      expect(pushes.at(-1)).toBe('Claude continued in proj-a after the usage limit reset.');
+
+      // A Stop that another Stop hook sent back to work is not "finished".
+      const dir = join(tmp, 'claude', 'projects', encodeProjectDir(project));
+      mkdirSync(dir, { recursive: true });
+      const transcript = join(dir, 'kept-going.jsonl');
+      const stopLine = JSON.stringify({ type: 'system', subtype: 'stop_hook_summary' });
+      writeFileSync(transcript, [JSON.stringify({ type: 'assistant' }), stopLine, JSON.stringify({ type: 'user', isMeta: true })].join('\n') + '\n');
+      const before = pushes.length;
+      agent.onHook('Stop', { cwd: project, transcript_path: transcript });
+      await sleep(400);
+      expect(pushes.slice(before)).toEqual([]);
+      writeFileSync(transcript, [JSON.stringify({ type: 'assistant' }), stopLine].join('\n') + '\n');
+      agent.onHook('Stop', { cwd: project, transcript_path: transcript });
+      await sleep(400);
+      expect(pushes.slice(before)).toEqual(['Claude finished in proj-a']);
+      // A transcript outside Claude's own folder is never read: "finished" at once.
+      writeFileSync(join(tmp, 'elsewhere.jsonl'), [stopLine, JSON.stringify({ type: 'user' })].join('\n') + '\n');
+      agent.onHook('Stop', { cwd: project, transcript_path: join(tmp, 'elsewhere.jsonl') });
+      expect(pushes.slice(before)).toEqual(['Claude finished in proj-a', 'Claude finished in proj-a']);
+    } finally { spy.mockRestore(); }
+  });
 });

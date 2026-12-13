@@ -15,6 +15,12 @@ export interface ServerConfig {
   logLevel: string;
   /** Multiplies every per-route rate limit; only tests raise it. */
   rateLimitScale: number;
+  /**
+   * Which proxies may tell us the client's address (X-Forwarded-For), as Fastify's trustProxy: "loopback" (default:
+   * Tailscale Serve or a proxy on this machine), "uniquelocal" (a proxy in a Docker network), or addresses / CIDRs.
+   * Addresses a client put in the header itself are ignored, so per-address limits cannot be dodged.
+   */
+  trustProxy: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -38,6 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     maxPhonesPerUser: Number(env.MAX_PHONES ?? 10),
     logLevel: env.LOG_LEVEL ?? 'info',
     rateLimitScale: Number(env.RATE_LIMIT_SCALE ?? 1),
+    trustProxy: env.TRUST_PROXY || 'loopback',
   };
 }
 

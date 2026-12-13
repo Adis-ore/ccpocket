@@ -13,6 +13,8 @@ const cliPath = () => process.argv[1] ?? 'ccpocket';
 const here = () => dirname(cliPath());
 export const serverEntry = () => process.env.CCPOCKET_SERVER_JS ?? resolve(here(), '../../server/dist/main.js');
 export const webDist = () => process.env.CCPOCKET_WEB_DIST ?? resolve(here(), '../../web/dist');
+/** The guest page (file tree, editor, terminal) is a separate small build: it shares nothing with the owner's app. */
+export const guestUiDir = () => process.env.CCPOCKET_GUEST_UI ?? resolve(here(), '../../web/dist-guest');
 export const vsixPath = () => process.env.CCPOCKET_VSIX ?? resolve(here(), '../assets/ccpocket.vsix');
 export const EXT_ID = 'ccpocket.ccpocket-vscode';
 

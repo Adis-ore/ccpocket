@@ -18,7 +18,7 @@ export async function startTestServer(over: Partial<ServerConfig> = {}) {
   const origin = `http://localhost:${port}`;
   const cfg: ServerConfig = {
     port, host: '127.0.0.1', origin, rpId: 'localhost', sessionSecret: 'test-secret', databasePath: join(dir, 'db.sqlite'),
-    maxAgentsPerUser: 5, maxPhonesPerUser: 10, logLevel: 'silent', rateLimitScale: 100, webDist: join(dir, 'none'), ...over,
+    maxAgentsPerUser: 5, maxPhonesPerUser: 10, logLevel: 'silent', rateLimitScale: 100, trustProxy: 'loopback', webDist: join(dir, 'none'), ...over,
   };
   const app = await createApp(cfg);
   await app.start();
@@ -27,10 +27,11 @@ export async function startTestServer(over: Partial<ServerConfig> = {}) {
 
 export class Http {
   cookie = '';
-  constructor(public origin: string) {}
+  /** ip: pretend to come from this address, as a local proxy (Tailscale Serve) would report it */
+  constructor(public origin: string, public ip?: string) {}
   async req(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const res = await fetch(this.origin + path, {
-      method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(this.cookie ? { cookie: this.cookie } : {}), ...headers },
+      method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(this.cookie ? { cookie: this.cookie } : {}), ...(this.ip ? { 'x-forwarded-for': this.ip } : {}), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const sc = res.headers.get('set-cookie');

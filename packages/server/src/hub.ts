@@ -55,6 +55,12 @@ export class Hub {
   broadcastAgents(userId: string, frame: RelayFrame) {
     for (const a of this.agents.values()) if (a.userId === userId) this.send(a.ws, frame);
   }
+  /** Close every phone socket of a user as "signed out" (4401): the app locks, it does not forget the pairing. */
+  signOutPhones(userId: string): number {
+    let n = 0;
+    for (const p of [...this.phones.values()]) if (p.userId === userId) { p.ws.close(4401, 'signed out'); n++; } // the close handler removes them
+    return n;
+  }
   kickPhone(phoneId: string) {
     const p = this.phones.get(phoneId);
     if (!p) return;

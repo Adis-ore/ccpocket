@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 
-export interface UserRow { id: string; created_at: number; password_hash: string | null; failed_count: number; locked_until: number }
+export interface UserRow { id: string; created_at: number; password_hash: string | null; failed_count: number; locked_until: number; password_locked: number }
 export interface PasskeyRow { id: string; user_id: string; phone_id: string; public_key: Buffer; counter: number; transports: string | null }
 export interface AgentRow { id: string; user_id: string | null; name: string; public_key: string; token_hash: string; last_seen: number | null; created_at: number }
 export interface PhoneRow { id: string; user_id: string; name: string; public_key: string; revoked: number; last_seen: number | null; created_at: number }
@@ -24,6 +24,9 @@ export class Db {
       CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, phone_id TEXT NOT NULL REFERENCES phones(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, last_step_up INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
+    // added later: password sign-in switched off after too many wrong tries, until `ccpocket unlock` on the PC
+    const cols = this.db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+    if (!cols.some((c) => c.name === 'password_locked')) this.db.exec('ALTER TABLE users ADD COLUMN password_locked INTEGER NOT NULL DEFAULT 0');
   }
   close() { this.db.close(); }
 
@@ -44,17 +47,20 @@ export class Db {
   touchAgent(id: string) { this.db.prepare('UPDATE agents SET last_seen=? WHERE id=?').run(Date.now(), id); }
   countAgents(userId: string) { return (this.db.prepare('SELECT COUNT(*) c FROM agents WHERE user_id=?').get(userId) as { c: number }).c; }
   deleteAgent(id: string) { this.db.prepare('DELETE FROM agents WHERE id=?').run(id); }
+  /** `ccpocket rotate`: new token and public key for the same agent. */
+  rotateAgent(id: string, tokenHash: string, publicKey: string) { this.db.prepare('UPDATE agents SET token_hash=?, public_key=? WHERE id=?').run(tokenHash, publicKey, id); }
   purgeUnclaimedAgents(olderThan: number) { this.db.prepare('DELETE FROM agents WHERE user_id IS NULL AND created_at<?').run(olderThan); }
   countUnclaimedAgents() { return (this.db.prepare('SELECT COUNT(*) c FROM agents WHERE user_id IS NULL').get() as { c: number }).c; }
 
   // users
   userById(id: string) { return this.db.prepare('SELECT * FROM users WHERE id=?').get(id) as UserRow | undefined; }
-  setPassword(userId: string, hash: string) { this.db.prepare('UPDATE users SET password_hash=?, failed_count=0, locked_until=0 WHERE id=?').run(hash, userId); }
-  recordPasswordFailure(userId: string, lockUntil: number | null, resetCount: boolean) {
-    if (resetCount) this.db.prepare('UPDATE users SET failed_count=0, locked_until=? WHERE id=?').run(lockUntil ?? 0, userId);
-    else this.db.prepare('UPDATE users SET failed_count=failed_count+1 WHERE id=?').run(userId);
+  setPassword(userId: string, hash: string) { this.db.prepare('UPDATE users SET password_hash=?, failed_count=0, locked_until=0, password_locked=0 WHERE id=?').run(hash, userId); }
+  /** A wrong password: count it, set the wait before the next try, and switch password sign-in off when told to. */
+  recordPasswordFailure(userId: string, failedCount: number, lockedUntil: number, hardLock: boolean) {
+    this.db.prepare('UPDATE users SET failed_count=?, locked_until=?, password_locked=? WHERE id=?').run(failedCount, lockedUntil, hardLock ? 1 : 0, userId);
   }
-  clearPasswordFailures(userId: string) { this.db.prepare('UPDATE users SET failed_count=0, locked_until=0 WHERE id=?').run(userId); }
+  /** Right password, or `ccpocket unlock` on the PC. */
+  clearPasswordFailures(userId: string) { this.db.prepare('UPDATE users SET failed_count=0, locked_until=0, password_locked=0 WHERE id=?').run(userId); }
 
   // pairings
   createPairing(p: { id: string; code: string; agentId: string; expiresAt: number }) {
@@ -110,6 +116,8 @@ export class Db {
     return this.db.prepare('SELECT s.* FROM sessions s JOIN phones p ON p.id=s.phone_id WHERE s.id_hash=? AND s.expires_at>? AND p.revoked=0').get(h, Date.now()) as SessionRow | undefined;
   }
   deleteSession(h: string) { this.db.prepare('DELETE FROM sessions WHERE id_hash=?').run(h); }
+  /** Sign every phone of a user out (panic). The phones stay paired; they unlock again with their passkey. */
+  deleteSessionsOfUser(userId: string): number { return this.db.prepare('DELETE FROM sessions WHERE user_id=?').run(userId).changes; }
   setStepUp(h: string, at: number) { this.db.prepare('UPDATE sessions SET last_step_up=? WHERE id_hash=?').run(at, h); }
 
   // push

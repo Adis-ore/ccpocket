@@ -4,3 +4,10 @@
 - [ ] Relay autostart on Windows (Task Scheduler) and macOS (launchd) is now wired (node `--env-file`, unit-tested specs) but untested on real Windows/macOS.
 - [ ] Publishing: `npm run pack:npm` assembles the package (tested from a tarball). Remaining: `npm publish`, then set NPM_PUBLISHED in website/src/content.ts.
 - [ ] Real reboot test (needs the author's PC), real phone test, Docker image build, Windows run: see docs/manual-test.md.
+- [ ] Usage limits: check on a real limit that the `StopFailure` hook's `last_assistant_message` carries the reset time ("resets 3:45pm"). If it does not, ccpocket waits the 5-hour default; read the time from the terminal output as a fallback.
+- [ ] Usage limits: the limit state is in memory only. Persist it if terminals ever survive an agent restart.
+- [ ] Guest sharing on a real phone/laptop through Tailscale Funnel (needs the `funnel` node attribute in the tailnet policy). Tested so far with a fake `tailscale` and a local browser.
+- [ ] Dev-only audit findings: 5 moderate (glob/minimatch via @vscode/vsce). The fix is a breaking upgrade; revisit when vsce updates.
+- [ ] Pin GitHub Actions to commit SHAs (Dependabot then keeps them current).
+- [ ] `ccpocket update` provenance check is unit-tested with a fake npm; check it for real after the first `npm publish --provenance`.
+- [ ] Guest sharing and rotation are untested on Windows and macOS.

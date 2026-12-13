@@ -41,3 +41,31 @@ export function tailscaleServe(port: number, bin = process.env.CCPOCKET_TAILSCAL
 export function tailscaleServeStatus(bin = process.env.CCPOCKET_TAILSCALE_BIN ?? 'tailscale'): string {
   return spawnSync(bin, ['serve', 'status'], { encoding: 'utf8', timeout: 10_000 }).stdout ?? '';
 }
+
+// ---- Funnel: only for guest sharing, only on GUEST_FUNNEL_PORT, only while a share is active ----
+/** Funnel can use 443, 8443 or 10000. The owner's private app uses 443 (Serve, tailnet only); guests get 8443. */
+export const GUEST_FUNNEL_PORT = 8443;
+const tsBin = () => process.env.CCPOCKET_TAILSCALE_BIN ?? 'tailscale';
+
+/** Ports that Funnel currently makes public, from `tailscale serve status --json` (AllowFunnel: {"host:port": true}). */
+export function parsePublicPorts(json: string): number[] {
+  try {
+    const s = JSON.parse(json || '{}') as { AllowFunnel?: Record<string, boolean> | null };
+    return Object.entries(s.AllowFunnel ?? {}).filter(([, on]) => on).map(([k]) => Number(k.slice(k.lastIndexOf(':') + 1))).filter((n) => Number.isInteger(n));
+  } catch { return []; }
+}
+export function publicPorts(bin = tsBin()): { ports: number[]; error?: string } {
+  const r = spawnSync(bin, ['serve', 'status', '--json'], { encoding: 'utf8', timeout: 15_000 });
+  if (r.error) return { ports: [], error: 'Tailscale is not installed' };
+  if (r.status !== 0) return { ports: [], error: (r.stderr || r.stdout || 'tailscale serve status failed').trim() };
+  return { ports: parsePublicPorts(r.stdout) };
+}
+export function funnelOn(localPort: number, bin = tsBin()): { ok: boolean; note: string } {
+  const r = spawnSync(bin, ['funnel', '--bg', `--https=${GUEST_FUNNEL_PORT}`, `http://127.0.0.1:${localPort}`], { encoding: 'utf8', timeout: 30_000 });
+  return { ok: r.status === 0, note: (r.stderr || r.stdout || r.error?.message || '').trim() };
+}
+export function funnelOff(bin = tsBin()): { ok: boolean; note: string } {
+  const r = spawnSync(bin, ['funnel', `--https=${GUEST_FUNNEL_PORT}`, 'off'], { encoding: 'utf8', timeout: 30_000 });
+  return { ok: r.status === 0, note: (r.stderr || r.stdout || r.error?.message || '').trim() };
+}
+export const FUNNEL_HELP = 'Guests reach your PC through Tailscale Funnel (free). Allow it once: in the Tailscale admin console open Access controls and add the "funnel" node attribute for this PC (see docs/guest-sharing.md).';

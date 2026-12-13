@@ -20,6 +20,8 @@ export class Link {
   onMessage: (m: AgentMsg) => void = () => undefined;
   onError: (message: string, code?: string) => void = () => undefined;
   onRevoked: () => void = () => undefined;
+  /** The relay ended this phone's session (expired, signed out, panic): lock; the pairing stays. */
+  onSignedOut: () => void = () => undefined;
 
   constructor(private id: Identity) {
     // Counter starts at the clock so it keeps growing across page loads (the agent rejects replays).
@@ -46,7 +48,8 @@ export class Link {
     ws.onclose = (e) => {
       if (this.ws !== ws) return;
       this.set({ ws: 'closed', downSince: this.state.downSince ?? Date.now() });
-      if (e.code === 4403 || e.code === 4401) { if (e.code === 4403) this.onRevoked(); return; }
+      if (e.code === 4403) { this.onRevoked(); return; }
+      if (e.code === 4401) { this.onSignedOut(); return; } // session over: unlock again with the passkey
       if (this.stopped) return;
       const delay = Math.min(30_000, 1000 * 2 ** this.attempt++) * (0.5 + Math.random() / 2);
       this.timer = window.setTimeout(() => this.connect(), delay);

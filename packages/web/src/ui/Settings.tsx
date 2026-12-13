@@ -12,7 +12,7 @@ const get = (k: string, d: string) => { try { return localStorage.getItem(k) ?? 
 const put = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 
 export function Settings() {
-  const { toast, genericPush, send, lock } = useStore();
+  const { toast, genericPush, autoContinue, send, lock } = useStore();
   const nav = useNavigate();
   const [phones, setPhones] = useState<Phone[]>([]);
   const [hasPw, setHasPw] = useState(false);
@@ -59,6 +59,7 @@ export function Settings() {
         </div>
         <div className="dim small">Permission: {perm}</div>
         <label className="switch"><span>Generic notification text<div className="dim small">“Claude finished in a project” — hides project names from the relay</div></span><input type="checkbox" checked={genericPush} onChange={(e) => { useStore.setState({ genericPush: e.target.checked }); void send({ t: 'settings.set', genericPush: e.target.checked }); }} /></label>
+        <label className="switch"><span>Continue after usage limits<div className="dim small">If Claude hasn't continued 10 minutes after a usage limit resets, ccpocket types “continue” in sessions it runs (at most 3 times). You get a notification either way.</div></span><input type="checkbox" checked={autoContinue} onChange={(e) => { useStore.setState({ autoContinue: e.target.checked }); void send({ t: 'settings.set', autoContinue: e.target.checked }); }} data-testid="auto-continue" /></label>
       </div>
 
       <h2>Security</h2>

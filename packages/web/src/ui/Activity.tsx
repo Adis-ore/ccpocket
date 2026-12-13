@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { IconAlert, IconCheck, IconHand } from './icons';
+import { IconAlert, IconCheck, IconClock, IconHand, IconResume } from './icons';
 import { newReqId, useStore } from '../lib/store';
 
-const ICON = { finished: <IconCheck />, 'needs-you': <IconHand />, error: <IconAlert /> } as const;
-const COLOR = { finished: 'var(--ok)', 'needs-you': 'var(--bad)', error: 'var(--warn)' } as const;
+const ICON = { finished: <IconCheck />, 'needs-you': <IconHand />, error: <IconAlert />, limited: <IconClock />, resumed: <IconResume /> } as const;
+const COLOR = { finished: 'var(--ok)', 'needs-you': 'var(--bad)', error: 'var(--warn)', limited: 'var(--warn)', resumed: 'var(--ok)' } as const;
 export function ActivityTab({ projectId }: { projectId: string }) {
   const events = useStore((s) => s.events);
   const send = useStore((s) => s.send);

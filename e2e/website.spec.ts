@@ -37,7 +37,7 @@ const wheelTaken = (page: Page) => page.evaluate(() => {
 });
 
 test('no gradients anywhere in the app or website styles', () => {
-  for (const f of ['website/src/style.css', 'packages/web/src/styles.css']) {
+  for (const f of ['website/src/style.css', 'packages/web/src/styles.css', 'packages/web/src/guest/guest.css']) {
     expect(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/gradient\(/);
   }
 });

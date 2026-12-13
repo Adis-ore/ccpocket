@@ -8,6 +8,7 @@ import { Pair } from './ui/Pair';
 import { Projects } from './ui/Projects';
 import { ProjectView } from './ui/ProjectView';
 import { Settings, applyTheme } from './ui/Settings';
+import { Sharing } from './ui/Sharing';
 import { useStore } from './lib/store';
 
 try { applyTheme(localStorage.getItem('ccp.theme') ?? 'dark'); } catch { applyTheme('dark'); }
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Projects />} />
           <Route path="p/:id" element={<ProjectView />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="sharing" element={<Sharing />} />
         </Route>
         <Route path="*" element={<Landing />} />
       </Routes>

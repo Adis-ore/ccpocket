@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Unlock } from './Unlock';
 import { Unreachable } from './Unreachable';
@@ -23,8 +23,9 @@ function ConnectionBar() {
 
 export function Shell() {
   const phase = useStore((s) => s.phase);
-  const { boot, lock, toasts, banner, setBanner } = useStore();
+  const { boot, lock, toasts, banner, setBanner, joins } = useStore();
   const nav = useNavigate();
+  const where = useLocation();
 
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => { if (phase === 'unpaired') nav('/', { replace: true }); }, [phase, nav]);
@@ -52,6 +53,7 @@ export function Shell() {
   return (
     <div className="app">
       <ConnectionBar />
+      {joins.length > 0 && !where.pathname.startsWith('/app/sharing') && <Link className="bar warn" to="/app/sharing" data-testid="join-bar">{joins[0]!.guest} asks to join {joins[0]!.projectName}. Tap to answer.</Link>}
       {banner && <Link className="banner" to={`/app/p/${banner.projectId}?tab=terminal`} onClick={() => setBanner(null)} data-testid="banner">{banner.text}</Link>}
       <div className="app-main"><Outlet /></div>
       <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}</div>

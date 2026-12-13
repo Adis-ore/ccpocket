@@ -4,8 +4,8 @@ import qr from 'qrcode-terminal';
 import { BRAND, DEFAULT_RELAY } from './brand.js';
 import { localCall } from './local-client.js';
 import { runService } from './service.js';
-import { ensureDevice } from './setup.js';
-import { loadConfig, loadDevice, loadLocal, saveConfig } from './store.js';
+import { ensureDevice, rotateDevice } from './setup.js';
+import { loadConfig, loadDevice, loadLocal, saveConfig, saveDevice } from './store.js';
 import { relayHttp } from './relay-client.js';
 import { hookCommand } from './hook-cmd.js';
 import { applyInstall, planInstall, uninstallHooks } from './hooks.js';
@@ -14,6 +14,16 @@ import { installAgentService, installExtension, setupLocalRelay, startAgent, sta
 import { controlService } from './svc.js';
 import { loadPlugins, pluginsDir } from './plugins.js';
 import { applyUpdate, checkUpdate, currentVersion, detectInstall } from './update.js';
+import { shareApply, shareCommand, shareDiscard, shareEnd, shareList, shareReview, shareRole, watchShare } from './share-cli.js';
+import { runGuestListener } from './guest-main.js';
+import { appendAudit, verifyAudit } from './audit.js';
+import { auditPath } from './paths.js';
+import { sanitizeForTerminal as safeText } from './share-patch.js';
+
+async function askYes(q: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try { const a = (await rl.question(q)).trim().toLowerCase(); return a === 'y' || a === 'yes'; } catch { return false; } finally { rl.close(); }
+}
 
 async function installHooksInteractive(yes: boolean): Promise<void> {
   const plan = planInstall();
@@ -157,12 +167,15 @@ program.command('plugins').description('List installed plugins (folders in ~/.cc
   for (const p of plugins) console.log(`✓ ${p.info.id}: ${p.info.name} (${p.info.actions.map((a) => a.id).join(', ')})`);
   for (const pr of problems) console.log(`✗ ${pr}`);
 });
-program.command('update').description('Get the latest version and restart ccpocket').option('--check', 'only check, do not install').action(async (o: { check?: boolean }) => {
+program.command('update').description('Check for a new version, show what changed, verify it and install it (ccpocket never updates by itself)')
+  .option('--check', 'only check, do not install').option('-y, --yes', 'do not ask').action(async (o: { check?: boolean; yes?: boolean }) => {
   const inst = detectInstall();
   const c = checkUpdate(inst);
   console.log(`ccpocket ${currentVersion()} (${inst.kind === 'git' ? 'source checkout' : 'npm install'}): ${c.detail}`);
+  if (c.changes.length) { console.log('\nWhat changed:'); for (const l of c.changes) console.log(`  ${safeText(l)}`); console.log(''); }
   if (o.check || c.available === 0) return;
-  const r = applyUpdate(inst);
+  if (!o.yes && !(await askYes('Install this update? [y/N] '))) { console.log('Not updated.'); return; }
+  const r = applyUpdate(inst, c);
   for (const l of r.log) console.log(l);
   if (!r.ok) { process.exitCode = 1; return; }
   const cfg = loadConfig(); if (cfg.localRelay) controlService('ccpocket-relay', 'restart');
@@ -170,6 +183,67 @@ program.command('update').description('Get the latest version and restart ccpock
   console.log('Updated and restarted. Reload the phone app once to get the new screens (it also refreshes itself).');
 });
 program.command('hook <event>').description('Internal: called by Claude Code hooks').option('--tag <t>').action(async (event: string) => { await hookCommand(event); });
+
+// ---- guest sharing ----
+const share = program.command('share').description('Share a copy of a project with a guest for a few hours (see docs/guest-sharing.md)')
+  .argument('[project]', 'project folder', '.')
+  .option('-g, --guest <name>', 'who you are sharing with')
+  .option('-e, --expires <time>', 'how long, like 30m or 2h (at most 8h)', '2h')
+  .option('-m, --mode <role>', 'read-only, edit, or edit+run (terminal in a container)', 'read-only')
+  .option('--network', 'edit+run only: let the guest terminal reach the internet (off by default)')
+  .option('-y, --yes', 'do not ask before sharing')
+  .action(async (project: string, o: { guest?: string; expires: string; mode: string; network?: boolean; yes?: boolean }) => {
+    const { resolve } = await import('node:path');
+    await shareCommand(resolve(project), o);
+  });
+share.command('list').description('List shares').action(() => shareList());
+share.command('watch <id>').description('Follow what the guest does and answer join requests').action((id: string) => watchShare(id));
+share.command('end <id>').description('End a share now (the guest is cut off; their changes wait for review)').action((id: string) => shareEnd(id));
+share.command('role <id> <role>').description('Change what the guest may do: read-only, edit, edit+run').action((id: string, role: string) => shareRole(id, role));
+share.command('review <id>').description("Show the guest's changes and the risk report").option('--diff', 'print every change').action((id: string, o: { diff?: boolean }) => shareReview(id, o));
+share.command('apply <id>').description("Put the guest's changes on a new branch share/<guest>-<date> (your branch is not touched)").option('-y, --yes', 'do not ask').action((id: string, o: { yes?: boolean }) => shareApply(id, o));
+share.command('discard <id>').description("Throw away the guest's copy and changes").option('-y, --yes', 'do not ask').action((id: string, o: { yes?: boolean }) => shareDiscard(id, o));
+program.command('guest-listener', { hidden: true }).allowUnknownOption().allowExcessArguments().description('Internal: the guest listener process (started by the service)')
+  .action(async () => { await runGuestListener(process.argv.slice(3)); });
+
+// ---- security ----
+program.command('panic').description('End all shares, turn Funnel off, sign out every phone (they stay paired), close all terminals')
+  .action(async () => {
+    try { const r = await localCall<{ summary: string; phonesSignedOut: boolean }>('POST', '/panic', {}, 120_000); console.log(r.summary); if (!r.phonesSignedOut) process.exitCode = 1; }
+    catch (e) { console.error(`ccpocket is not running (${(e as Error).message}). Nothing is shared and no terminals are open while it is stopped. To also sign out phones, start it and run panic again.`); process.exitCode = 1; }
+  });
+program.command('unlock').description('Allow password sign-in on phones again after too many wrong passwords switched it off')
+  .action(async () => {
+    const d = loadDevice(); if (!d) { console.error('Not set up. Run: ccpocket init'); process.exit(1); }
+    try {
+      const r = await relayHttp<{ wasLocked: boolean }>(d.relayUrl, 'POST', '/api/agent/unlock', { token: d.token, body: {} });
+      appendAudit('unlock', { wasLocked: r.wasLocked });
+      console.log(r.wasLocked ? 'Password sign-in works again.' : 'Password sign-in was not locked (the wrong-try count was reset anyway).');
+    } catch (e) { console.error(`Could not reach the relay: ${(e as Error).message}`); process.exitCode = 1; }
+  });
+program.command('rotate').description("Replace this PC's keys and relay token; every phone is removed and pairs again")
+  .option('-y, --yes', 'do not ask').action(async (o: { yes?: boolean }) => {
+    const d = loadDevice(); if (!d) { console.error('Not set up. Run: ccpocket init'); process.exit(1); }
+    console.log(`This gives ${d.name} a new key pair and a new relay token; the old ones stop working at once.`);
+    console.log(`Every paired phone (${d.phones.length}) is removed and has to pair again by scanning a new QR code.`);
+    if (!o.yes && !(await askYes('Rotate now? [y/N] '))) { console.log('Nothing changed.'); return; }
+    const running = await localCall('GET', '/status').then(() => true).catch(() => false);
+    let phones = 0;
+    try {
+      if (running) phones = (await localCall<{ phones: number }>('POST', '/rotate', {}, 60_000)).phones;
+      else { const r = await rotateDevice(d); saveDevice(r.next); phones = r.phones; appendAudit('rotate', { phones, serviceStopped: true }); }
+    } catch (e) { console.error(`Not rotated, nothing changed: ${(e as Error).message}`); process.exit(1); }
+    console.log(`Done. New keys and token; ${phones} phone(s) removed.`);
+    if (o.yes) { console.log('Pair a phone again with: ccpocket pair'); return; }
+    if (await askYes('Pair a phone now? [y/N] ')) { await ensureRunning(); await pairFlow(); }
+    else console.log('Pair a phone later with: ccpocket pair');
+  });
+program.command('audit').description('Show the audit log and check that it has not been changed').option('-n <lines>', 'how many recent entries', '40').action((o: { n: string }) => {
+  const r = verifyAudit();
+  for (const e of r.entries.slice(-Number(o.n))) console.log(`${e.at}  ${e.event.padEnd(18)} ${safeText(JSON.stringify(e.detail))}`);
+  console.log(r.ok ? `\n✓ ${r.lines} entries, chain intact (${auditPath()})` : `\n✗ ${r.problem}${r.badLine ? ` (line ${r.badLine})` : ''} — ${auditPath()}`);
+  if (!r.ok) process.exitCode = 1;
+});
 
 const hooks = program.command('hooks').description('Show, install or remove the Claude Code hooks');
 hooks.command('install').option('-y, --yes', 'do not ask before writing').action(async (o: { yes?: boolean }) => { await installHooksInteractive(!!o.yes); });

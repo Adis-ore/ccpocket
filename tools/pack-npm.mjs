@@ -1,6 +1,6 @@
 // Assemble the publishable `ccpocket` npm package in ./dist-npm from the built workspaces.
 // Layout mirrors the monorepo so the agent finds the relay, web app and VS Code extension by relative path:
-//   agent/dist/cli.js   server/dist/main.js   web/dist/   agent/assets/ccpocket.vsix
+//   agent/dist/cli.js   server/dist/main.js   web/dist/   web/dist-guest/   agent/assets/ccpocket.vsix
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(root, 'dist-npm');
 const j = (p) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
-const need = ['packages/agent/dist/cli.js', 'packages/server/dist/main.js', 'packages/web/dist/index.html', 'packages/agent/assets/ccpocket.vsix'];
+const need = ['packages/agent/dist/cli.js', 'packages/server/dist/main.js', 'packages/web/dist/index.html', 'packages/web/dist-guest/guest.html', 'packages/agent/assets/ccpocket.vsix'];
 for (const f of need) if (!existsSync(resolve(root, f))) { console.error(`Missing ${f}. Run "npm run build" first.`); process.exit(1); }
 
 rmSync(out, { recursive: true, force: true });
-for (const [from, to] of [['packages/agent/dist', 'agent/dist'], ['packages/agent/assets', 'agent/assets'], ['packages/server/dist', 'server/dist'], ['packages/web/dist', 'web/dist']]) {
+for (const [from, to] of [['packages/agent/dist', 'agent/dist'], ['packages/agent/assets', 'agent/assets'], ['packages/server/dist', 'server/dist'], ['packages/web/dist', 'web/dist'], ['packages/web/dist-guest', 'web/dist-guest']]) {
   mkdirSync(resolve(out, dirname(to)), { recursive: true });
   cpSync(resolve(root, from), resolve(out, to), { recursive: true });
 }

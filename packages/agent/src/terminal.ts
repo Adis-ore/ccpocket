@@ -27,6 +27,9 @@ export class Terminal extends EventEmitter<{ data: [string]; exit: [number | nul
   lastOutput = 0;
   lastInput = 0;
   exited = false;
+  /** ccpocket ended it (stop, panic, restart): not a crash. */
+  killedByUs = false;
+  exitSignal: number | null = null;
   private proc: pty.IPty;
 
   constructor(readonly projectPath: string, cols = 80, rows = 24, firstPrompt?: string) {
@@ -37,9 +40,9 @@ export class Terminal extends EventEmitter<{ data: [string]; exit: [number | nul
       env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } as Record<string, string>,
     });
     this.proc.onData((d) => { this.lastOutput = Date.now(); this.ring.push(d); this.emit('data', d); });
-    this.proc.onExit(({ exitCode }) => { this.exited = true; this.emit('exit', exitCode ?? null); });
+    this.proc.onExit(({ exitCode, signal }) => { this.exited = true; this.exitSignal = signal || null; this.emit('exit', exitCode ?? null); });
   }
   write(data: string) { if (!this.exited) { this.lastInput = Date.now(); this.proc.write(data); } }
   resize(cols: number, rows: number) { if (!this.exited) { try { this.proc.resize(cols, rows); } catch { /* already gone */ } } }
-  kill() { if (!this.exited) { try { this.proc.kill(); } catch { /* */ } } }
+  kill() { if (!this.exited) { this.killedByUs = true; try { this.proc.kill(); } catch { /* */ } } }
 }
