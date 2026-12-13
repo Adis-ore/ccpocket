@@ -1,0 +1,28 @@
+name: Release to npm
+# Runs only when a version tag (v1.2.3) is pushed. Publishes with npm provenance, which `ccpocket update` requires.
+# Needs, once: on npmjs.com, a trusted publisher for this repository and workflow (no token stored), or an
+# NPM_TOKEN repository secret.
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+  id-token: write # npm provenance and trusted publishing
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: 'https://registry.npmjs.org' }
+      - run: npm install -g npm@latest # trusted publishing needs npm 11.5 or newer
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3 @homebridge/node-pty-prebuilt-multiarch esbuild
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - run: npm test
+      - run: npm run pack:npm
+        env: { CCPOCKET_VERSION: '${{ github.ref_name }}' }
+      - run: npm publish --provenance --access public
+        working-directory: dist-npm
+        env: { NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' }

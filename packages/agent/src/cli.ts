@@ -14,6 +14,8 @@ import { installAgentService, installExtension, setupLocalRelay, startAgent, sta
 import { controlService } from './svc.js';
 import { loadPlugins, pluginsDir } from './plugins.js';
 import { applyUpdate, checkUpdate, currentVersion, detectInstall } from './update.js';
+import { installGlobally, isNpxCache } from './npx.js';
+import { spawnSync } from 'node:child_process';
 import { shareApply, shareCommand, shareDiscard, shareEnd, shareList, shareReview, shareRole, watchShare } from './share-cli.js';
 import { runGuestListener } from './guest-main.js';
 import { appendAudit, verifyAudit } from './audit.js';
@@ -78,8 +80,18 @@ program.command('init').description('Set up this PC and pair a phone')
   .option('--port <n>', 'with --local-relay: relay port on 127.0.0.1', '3000')
   .option('--relay <url>', 'use an already running relay at this URL')
   .option('-y, --yes', 'do not ask before editing Claude settings')
-  .action(async (o: { localRelay?: boolean; origin?: string; port: string; relay?: string; yes?: boolean }) => {
+  .option('--no-pair', 'set up without linking a phone now (for example to only share projects); link one later with `pair`')
+  .action(async (o: { localRelay?: boolean; origin?: string; port: string; relay?: string; yes?: boolean; pair: boolean }) => {
     if (Number(process.versions.node.split('.')[0]) < 22) { console.error('Node 22 or newer is required.'); process.exit(1); }
+    if (isNpxCache(process.argv[1] ?? '')) {
+      // npx runs from a cache npm may clear: the service and hooks must point at a lasting install
+      const version = currentVersion();
+      console.log(`Installing ${BRAND.npmPackage}@${version} on this PC (npm install -g), so the background service keeps working after npx's temporary copy is gone…`);
+      const g = installGlobally(version);
+      if (!g.ok) { console.error(g.note); process.exit(1); }
+      const r = spawnSync(process.execPath, [g.cli, ...process.argv.slice(2)], { stdio: 'inherit' });
+      process.exit(r.status ?? 1);
+    }
     const checks = (await runDoctor()).filter((c) => ['Node.js', 'git', 'claude (Claude Code)'].includes(c.name));
     if (!printChecks(checks)) { console.error('\nFix the items above, then run `ccpocket init` again.'); process.exit(1); }
     let relay = o.relay;
@@ -94,7 +106,8 @@ program.command('init').description('Set up this PC and pair a phone')
     console.log(installAgentService(!!loadConfig().localRelay));
     await startAgent();
     void device;
-    await pairFlow();
+    if (o.pair) await pairFlow();
+    else console.log(`\nSet up. Link a phone any time with: ${BRAND.command} pair`);
   });
 
 program.command('pair').description('Show a QR code to link another phone').action(async () => {

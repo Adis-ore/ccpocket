@@ -42,14 +42,39 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
   for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(k);
   return e;
 }
+const SVG = 'http://www.w3.org/2000/svg';
+/** A small stroked icon from path data (built with DOM calls, not HTML). */
+function icon(d: string, size = 16): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ width: String(size), height: String(size), viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  for (const part of d.split('|')) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', part); svg.append(p); }
+  return svg;
+}
+const I = {
+  file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z|M14 3v5h5',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  open: 'M6 9l6 6 6-6', closed: 'M9 6l6 6-6 6', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7|M20 5v6h-6', plus: 'M12 5v14|M5 12h14', save: 'M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2z|M8 3v5h7|M8 21v-7h8v7',
+  trash: 'M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3', term: 'M4 5h16v14H4z|M8 10l3 2-3 2|M13 15h3', leave: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3|M10 16l-4-4 4-4|M6 12h10',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M12 7v5l3 2',
+};
+function logo(size = 32): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ width: String(size), height: String(size), viewBox: '0 0 100 100', 'aria-hidden': 'true', class: 'logo' })) svg.setAttribute(k, v);
+  const r = document.createElementNS(SVG, 'rect'); for (const [k, v] of Object.entries({ width: '100', height: '100', rx: '24', fill: '#0c0d14', stroke: '#2a2c3a', 'stroke-width': '2' })) r.setAttribute(k, v);
+  const p = document.createElementNS(SVG, 'path'); for (const [k, v] of Object.entries({ d: 'M30 33 50 50 30 67', fill: 'none', stroke: '#8b7cff', 'stroke-width': '11', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(k, v);
+  const c = document.createElementNS(SVG, 'rect'); for (const [k, v] of Object.entries({ x: '55', y: '63', width: '17', height: '11', rx: '3', fill: '#4fd1c5' })) c.setAttribute(k, v);
+  svg.append(r, p, c);
+  return svg;
+}
 const show = (...kids: Kid[]) => root.replaceChildren(...kids.filter((k): k is Node | string => k !== null && k !== undefined && k !== false));
-const button = (text: string, onClick: () => void, cls = '', label?: string) => {
-  const b = el('button', { type: 'button', class: cls, ...(label ? { 'aria-label': label, title: label } : {}) }, text);
+const button = (text: string, onClick: () => void, cls = '', label?: string, ico?: string) => {
+  const b = el('button', { type: 'button', class: cls, ...(label ? { 'aria-label': label, title: label } : {}) }, ico ? icon(ico) : null, text ? el('span', {}, text) : null);
   b.addEventListener('click', onClick);
   return b;
 };
 function message(title: string, text: string) {
-  show(el('div', { class: 'card center' }, el('h1', {}, title), el('p', { class: 'dim' }, text)));
+  show(el('div', { class: 'card center' }, el('div', { class: 'mark' }, logo(52)), el('h1', {}, title), el('p', { class: 'dim' }, text)));
 }
 
 // ---------------------------------------------------------------- API
@@ -91,12 +116,13 @@ const forgetToken = () => { try { sessionStorage.removeItem(KEY); } catch { /* *
 function showJoin(token: string) {
   const input = el('input', { class: 'code', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '20', placeholder: 'ABCD-EFGH', 'aria-label': 'One-time code', required: true });
   const err = el('p', { class: 'error', role: 'alert' });
-  const go = el('button', { type: 'submit', class: 'primary' }, 'Join');
+  const go = el('button', { type: 'submit', class: 'primary big' }, 'Join');
   const form = el('form', { class: 'card center' },
+    el('div', { class: 'mark' }, logo(52)),
     el('h1', {}, 'Join a shared project'),
     el('p', { class: 'dim' }, 'Type the one-time code the owner sent you in a separate message.'),
     input, go, err,
-    el('p', { class: 'dim small' }, 'You will work in a copy of the project. The owner sees what you open, save and run, and reviews your changes before using them.'));
+    el('p', { class: 'dim small fine' }, 'You will work in a copy of the project. The owner sees what you open, save and run, and reviews your changes before using them.'));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     void (async () => {
@@ -114,6 +140,7 @@ function showJoin(token: string) {
 
 function waitForOwner(joinId: string) {
   show(el('div', { class: 'card center' },
+    el('div', { class: 'mark ring' }, logo(52)),
     el('h1', {}, 'Waiting for the owner'),
     el('div', { class: 'dots', 'aria-hidden': 'true' }, el('span'), el('span'), el('span')),
     el('p', { class: 'dim' }, 'The owner was asked to let you in. This page goes on by itself.')));
@@ -166,23 +193,24 @@ class GuestApp {
 
   // elements
   private roleChip = el('span', { class: 'chip' });
-  private left = el('span', { class: 'dim small' });
+  private left = el('span', { class: 'pill' });
   private notice = el('div', { class: 'notice', role: 'status', hidden: true });
   private list = el('ul', { class: 'tree', 'aria-label': 'Files' });
   private newRow = el('form', { class: 'newfile', hidden: true });
   private newInput = el('input', { placeholder: 'folder/name.ext', 'aria-label': 'New file path', spellcheck: 'false', autocapitalize: 'off', maxlength: '300' });
-  private newBtn = button('New file', () => this.toggleNew(), 'small', 'Create a new file');
-  private pathLabel = el('span', { class: 'path mono' }, 'No file open');
+  private newBtn = button('', () => this.toggleNew(), 'small icon', 'Create a new file', I.plus);
+  private pathLabel = el('span', { class: 'path mono grow' }, 'No file open');
   private dirtyDot = el('span', { class: 'dirty', title: 'Unsaved changes', hidden: true }, '●');
-  private saveBtn = button('Save', () => void this.save(), 'primary small', 'Save (Ctrl+S)');
-  private delBtn = button('Delete', () => void this.remove(), 'danger small', 'Delete this file');
+  private saveBtn = button('Save', () => void this.save(), 'primary small', 'Save (Ctrl+S)', I.save);
+  private delBtn = button('', () => void this.remove(), 'danger small icon', 'Delete this file', I.trash);
   private ed = new CodeEditor({ change: () => this.updateDirty(), save: () => void this.save() });
   private editorBody = el('div', { class: 'editor-body' }, this.ed.dom);
-  private placeholder = el('div', { class: 'placeholder dim' }, 'Pick a file on the left.');
+  private placeholderText = el('p', {}, 'Pick a file to start.');
+  private placeholder = el('div', { class: 'placeholder dim' }, el('div', { class: 'ph-icon' }, icon(I.file, 28)), this.placeholderText);
   private status = el('div', { class: 'status small', role: 'status' });
   private termPanel = el('section', { class: 'panel term', hidden: true });
   private termBox = el('div', { class: 'term-box' });
-  private termBtn = button('Open terminal', () => this.toggleTerm(), 'small');
+  private termBtn = button('Open terminal', () => this.toggleTerm(), 'small', undefined, I.term);
 
   constructor(me: Me) {
     this.me = me;
@@ -198,26 +226,27 @@ class GuestApp {
   private may(need: Mode) { return RANK[this.me.mode] >= RANK[need]; }
 
   private build() {
-    const leave = button('Leave', () => void this.leave(), 'small', 'Leave the shared project');
-    const refresh = button('Refresh', () => void this.loadTree(), 'small', 'Reload the file list');
+    const leave = button('Leave', () => void this.leave(), 'small ghost', 'Leave the shared project', I.leave);
+    const refresh = button('', () => void this.loadTree(), 'small icon', 'Reload the file list', I.refresh);
     this.newRow.append(this.newInput, el('button', { type: 'submit', class: 'small primary' }, 'Create'));
     this.newRow.addEventListener('submit', (e) => { e.preventDefault(); void this.create(); });
 
     this.editorBody.hidden = true;
 
-    this.termPanel.append(el('div', { class: 'bar' }, el('b', {}, 'Terminal'), el('span', { class: 'dim small grow' }, 'runs in a sandbox, no internet'), this.termBtn), this.termBox);
+    this.termPanel.append(el('div', { class: 'bar' }, icon(I.term), el('b', {}, 'Terminal'), el('span', { class: 'dim small grow' }, 'runs in a sandbox, no internet'), this.termBtn), this.termBox);
 
     show(
       el('header', { class: 'top' },
-        el('div', { class: 'grow' }, el('h1', {}, this.me.projectName), el('div', { class: 'row' }, this.roleChip, this.left)),
+        logo(34),
+        el('div', { class: 'grow' }, el('h1', {}, this.me.projectName), el('div', { class: 'row' }, this.roleChip, this.left, this.me.guest ? el('span', { class: 'dim small who' }, `you are ${this.me.guest}`) : null)),
         leave),
       this.notice,
       el('main', { class: 'layout' },
         el('aside', { class: 'panel files' },
-          el('div', { class: 'bar' }, el('b', { class: 'grow' }, 'Files'), refresh, this.newBtn),
+          el('div', { class: 'bar' }, icon(I.folder), el('b', { class: 'grow' }, 'Files'), refresh, this.newBtn),
           this.newRow, this.list),
         el('section', { class: 'panel editor' },
-          el('div', { class: 'bar' }, this.pathLabel, this.dirtyDot, el('span', { class: 'grow' }), this.delBtn, this.saveBtn),
+          el('div', { class: 'bar' }, icon(I.file), this.pathLabel, this.dirtyDot, this.delBtn, this.saveBtn),
           this.placeholder, this.editorBody, this.status),
         this.termPanel),
       el('footer', { class: 'dim small' }, 'You are working in a copy. The owner sees what you open, save and run, and reviews your changes before using them. Downloading the project is not offered.'),
@@ -229,7 +258,7 @@ class GuestApp {
     this.roleChip.textContent = `${this.me.mode} · ${ROLE[this.me.mode]}`;
     this.roleChip.className = `chip ${canEdit ? 'on' : ''}`;
     this.ed.setReadOnly(!canEdit);
-    this.saveBtn.hidden = !canEdit;
+    this.saveBtn.hidden = !canEdit || !this.file;
     this.delBtn.hidden = !canEdit || !this.file;
     this.newBtn.hidden = !canEdit;
     if (!canEdit) this.newRow.hidden = true;
@@ -239,7 +268,7 @@ class GuestApp {
   }
 
   private tickClock() {
-    this.left.textContent = timeLeft(this.me.expiresAt);
+    this.left.replaceChildren(icon(I.clock, 13), timeLeft(this.me.expiresAt));
     if (Date.now() > this.me.expiresAt + 5_000) this.end('The time for this share is up.');
   }
 
@@ -269,14 +298,16 @@ class GuestApp {
       if (hidden) continue;
       const name = parts[parts.length - 1] ?? e.path;
       const li = el('li');
-      li.style.paddingLeft = `${(parts.length - 1) * 14 + 6}px`;
+      li.style.paddingLeft = `${(parts.length - 1) * 14 + 4}px`;
       if (e.type === 'dir') {
         const open = !this.collapsed.has(e.path);
-        li.append(button(`${open ? '▾' : '▸'} ${name}`, () => { if (open) this.collapsed.add(e.path); else this.collapsed.delete(e.path); this.renderTree(truncated); }, 'item dir'));
+        const b = el('button', { type: 'button', class: 'item dir', 'aria-expanded': open ? 'true' : 'false' }, icon(open ? I.open : I.closed, 14), icon(I.folder, 15), el('span', {}, name));
+        b.addEventListener('click', () => { if (open) this.collapsed.add(e.path); else this.collapsed.delete(e.path); this.renderTree(truncated); });
+        li.append(b);
       } else if (e.type === 'link') {
-        li.append(el('span', { class: 'item link dim', title: 'Links are not followed' }, `${name} (link)`));
+        li.append(el('span', { class: 'item link dim', title: 'Links are not followed' }, icon(I.link, 15), el('span', {}, `${name} (link)`)));
       } else {
-        const b = button(name, () => void this.openFile(e.path), `item file${this.file?.path === e.path ? ' current' : ''}`);
+        const b = button(name, () => void this.openFile(e.path), `item file${this.file?.path === e.path ? ' current' : ''}`, undefined, I.file);
         b.title = `${e.path} · ${fmtSize(e.size)}`;
         li.append(b);
       }
@@ -300,7 +331,7 @@ class GuestApp {
       this.file = null;
       this.editorBody.hidden = true;
       this.placeholder.hidden = false;
-      this.placeholder.textContent = `${path} is not a text file (${fmtSize(r.data.size ?? 0)}), so it can't be shown here.`;
+      this.placeholderText.textContent = `${path} is not a text file (${fmtSize(r.data.size ?? 0)}), so it can't be shown here.`;
       this.setStatus('');
     } else {
       this.file = { path, saved: r.data.content };
@@ -333,7 +364,7 @@ class GuestApp {
     this.ed.load('', '');
     this.editorBody.hidden = true;
     this.placeholder.hidden = false;
-    this.placeholder.textContent = `Deleted ${path}.`;
+    this.placeholderText.textContent = `Deleted ${path}.`;
     this.pathLabel.textContent = 'No file open';
     this.updateDirty();
     this.applyMode();
@@ -424,13 +455,13 @@ class GuestApp {
     try { this.fit?.fit(); } catch { /* not visible yet */ }
     term.focus();
     this.termOpen = true;
-    this.termBtn.textContent = 'Close terminal';
+    this.termBtn.replaceChildren(icon(I.term), el('span', {}, 'Close terminal'));
     this.send({ t: 'term.open', cols: term.cols, rows: term.rows });
   }
   private closeTermView(why: string) {
     if (!this.termOpen) return;
     this.termOpen = false;
-    this.termBtn.textContent = 'Open terminal';
+    this.termBtn.replaceChildren(icon(I.term), el('span', {}, 'Open terminal'));
     this.term?.write(`\r\n\x1b[2m[${why}]\x1b[0m\r\n`);
     void this.loadTree(); // commands may have changed files
   }

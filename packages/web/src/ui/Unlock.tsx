@@ -3,7 +3,7 @@ import { ApiError } from '../lib/api';
 import { unlockWithPasskey, unlockWithPassword } from '../lib/auth';
 import { storedPhoneId } from '../lib/identity';
 import { useStore } from '../lib/store';
-import { IconLock } from './icons';
+import { IconFinger, IconLock, Logo } from './icons';
 import { Unreachable } from './Unreachable';
 
 export function Unlock() {
@@ -31,18 +31,20 @@ export function Unlock() {
   };
   return (
     <main className="lock" data-testid="locked">
-      <div className="badge"><IconLock /></div>
+      <div className="lock-mark"><Logo size={68} /><span className="lock-badge"><IconLock /></span></div>
       <h1>ccpocket is locked</h1>
-      <p className="dim">Your projects are hidden until you unlock.</p>
-      <button className="primary block" onClick={passkey} disabled={busy} data-testid="unlock-passkey">Unlock with fingerprint or face</button>
-      {!usePw ? <button className="block" onClick={() => setUsePw(true)}>Use password</button> : (
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); void password(); }}>
-          <input type="password" autoComplete="current-password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} data-testid="pw" />
-          <button className="block" type="submit" disabled={busy || pw.length < 1}>Unlock with password</button>
-        </form>
-      )}
+      <p className="dim">Your projects stay hidden until you unlock.</p>
+      <div className="lock-actions">
+        <button className="primary block lg" onClick={passkey} disabled={busy} data-testid="unlock-passkey"><IconFinger /> {busy ? 'Checking…' : 'Unlock with fingerprint or face'}</button>
+        {!usePw ? <button className="ghost block" onClick={() => setUsePw(true)}>Use password instead</button> : (
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); void password(); }}>
+            <input type="password" autoComplete="current-password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} data-testid="pw" autoFocus />
+            <button className="block" type="submit" disabled={busy || pw.length < 1}>Unlock with password</button>
+          </form>
+        )}
+      </div>
       {offline && <Unreachable onRetry={() => void passkey()} />}
-      {err && <p role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
+      {err && <p role="alert" className="err">{err}</p>}
     </main>
   );
 }

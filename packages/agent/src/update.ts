@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { BRAND } from './brand.js';
 
 /**
  * `ccpocket update`: only ever runs when the owner types it; ccpocket never updates itself. It shows what changed,
@@ -13,6 +14,7 @@ export interface RunResult { status: number | null; stdout: string; stderr: stri
 export type Run = (cmd: string, args: string[], cwd?: string) => RunResult;
 
 const REPO = 'https://github.com/Adis-ore/ccpocket';
+const PKG = BRAND.npmPackage;
 
 /** A source checkout has a .git folder two levels above packages/agent/dist. */
 export function detectInstall(cli = process.argv[1] ?? ''): Install {
@@ -49,7 +51,7 @@ export function checkUpdate(inst: Install, run: Run = defaultRun, current = curr
     if (behind > 30) log.push(`… and ${behind - 30} more`);
     return { available: behind, detail: behind ? `${behind} new commit(s) on GitHub` : 'up to date', changes: log };
   }
-  const v = run('npm', ['view', 'ccpocket', 'version']);
+  const v = run('npm', ['view', PKG, 'version']);
   const latest = v.stdout.trim();
   if (v.status !== 0 || !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(latest)) return { available: 0, detail: 'could not look up the latest version (is the package published?)', changes: [] };
   if (latest === current) return { available: 0, detail: `up to date (${latest})`, changes: [] };
@@ -62,16 +64,16 @@ export function checkUpdate(inst: Install, run: Run = defaultRun, current = curr
  */
 export function verifyProvenance(version: string, run: Run = defaultRun): { ok: boolean; note: string } {
   if (!/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(version)) return { ok: false, note: `"${version}" is not a version number` };
-  const v = run('npm', ['view', `ccpocket@${version}`, 'dist.attestations', '--json']);
+  const v = run('npm', ['view', `${PKG}@${version}`, 'dist.attestations', '--json']);
   type Attestations = { provenance?: { predicateType?: string } } | null;
   let att: Attestations = null;
   try { att = JSON.parse(v.stdout.trim() || 'null') as Attestations; } catch { att = null; }
-  if (v.status !== 0 || !att?.provenance) return { ok: false, note: `ccpocket@${version} has no npm provenance attestation, so ccpocket will not install it` };
+  if (v.status !== 0 || !att?.provenance) return { ok: false, note: `${PKG}@${version} has no npm provenance attestation, so ccpocket will not install it` };
   const tmp = mkdtempSync(join(tmpdir(), 'ccp-update-'));
   try {
     // download only: no install scripts run here
-    const i = run('npm', ['install', '--prefix', tmp, '--ignore-scripts', '--no-audit', '--no-fund', `ccpocket@${version}`]);
-    if (i.status !== 0) return { ok: false, note: `could not download ccpocket@${version}: ${tail(i)}` };
+    const i = run('npm', ['install', '--prefix', tmp, '--ignore-scripts', '--no-audit', '--no-fund', `${PKG}@${version}`]);
+    if (i.status !== 0) return { ok: false, note: `could not download ${PKG}@${version}: ${tail(i)}` };
     const a = run('npm', ['audit', 'signatures', '--prefix', tmp]);
     if (a.status !== 0) return { ok: false, note: `npm could not verify the signatures and provenance: ${tail(a)}` };
     return { ok: true, note: tail(a) || 'signatures and provenance verified' };
@@ -86,10 +88,10 @@ export function applyUpdate(inst: Install, check: UpdateCheck, run: Run = defaul
   if (inst.kind === 'npm') {
     if (!check.version) return { ok: false, log: ['✗ no version to install'] };
     const p = verifyProvenance(check.version, run);
-    log.push(`${p.ok ? '✓' : '✗'} provenance of ccpocket@${check.version}: ${p.note}`);
+    log.push(`${p.ok ? '✓' : '✗'} provenance of ${PKG}@${check.version}: ${p.note}`);
     if (!p.ok) return { ok: false, log };
     // exactly the version that was verified, never "latest" (it could change in between)
-    return { ok: step(`npm install -g ccpocket@${check.version}`, run('npm', ['install', '-g', `ccpocket@${check.version}`])), log };
+    return { ok: step(`npm install -g ${PKG}@${check.version}`, run('npm', ['install', '-g', `${PKG}@${check.version}`])), log };
   }
   const dirty = run('git', ['status', '--porcelain', '--untracked-files=no'], inst.root).stdout.trim();
   if (dirty) return { ok: false, log: ['✗ You have uncommitted changes in the source folder; commit or stash them, then run update again.'] };

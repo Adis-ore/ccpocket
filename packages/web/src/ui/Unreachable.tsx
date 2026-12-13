@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { IconOff } from './icons';
 
 /**
  * Opens the Tailscale app on Android. If Android can't open it directly it shows Tailscale's Play Store page, which has
@@ -13,8 +14,8 @@ export function Unreachable({ onRetry }: { onRetry: () => void }) {
   const retry = () => { setTrying(true); onRetry(); window.setTimeout(() => setTrying(false), 2500); };
   return (
     <div className="unreachable" role="alert" data-testid="unreachable">
-      <b>Can't reach your PC</b>
-      <span>Turn on Tailscale on this phone. It must say Connected. If it already does, check that your PC is on and awake.</span>
+      <div className="row nowrap"><span className="tile sm bad"><IconOff /></span><b>Can't reach your PC</b></div>
+      <span className="small">Turn on Tailscale on this phone. It must say Connected. If it already does, check that your PC is on and awake.</span>
       <div className="acts">
         {isAndroid() && <a className="btn primary" href={OPEN_TAILSCALE} data-testid="open-tailscale">Open Tailscale</a>}
         <button type="button" onClick={retry} disabled={trying} data-testid="retry">{trying ? 'Trying…' : 'Try again'}</button>

@@ -2,6 +2,7 @@
   "name": "ccpocket",
   "displayName": "ccpocket",
   "command": "ccpocket",
+  "npmPackage": "ccpocket",
   "homeDirName": ".ccpocket",
   "homeEnvVar": "CCPOCKET_HOME",
   "hookMarker": "ccpocket-managed"

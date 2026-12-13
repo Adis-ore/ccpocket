@@ -1,3 +1,4 @@
+import brand from '../../ccpocket.config.json';
 export const REPO = 'https://github.com/Adis-ore/ccpocket';
 export const AUTHOR = {
   name: 'Adis',
@@ -37,7 +38,7 @@ export const FAQ = [
 
 export const INSTALL = {
   source: ['git clone https://github.com/Adis-ore/ccpocket.git', 'cd ccpocket', 'npm install', 'npm run build', 'alias ccpocket="node $PWD/packages/agent/dist/cli.js"'].join('\n'),
-  npm: 'npx ccpocket@latest init',
+  npm: `npx ${brand.npmPackage}@latest init`,
   setup: 'ccpocket doctor   # tells you what is missing and how to fix it\nccpocket init     # sets everything up and shows a QR code',
   update: 'ccpocket update --check   # is there something new?\nccpocket update           # pull, rebuild, restart',
 };

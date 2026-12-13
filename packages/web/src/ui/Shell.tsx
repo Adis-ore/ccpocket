@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Unlock } from './Unlock';
 import { Unreachable } from './Unreachable';
+import { IconBell, IconChevron, IconUsers } from './icons';
 
 export const autoLockMs = (): number => { try { return Number(localStorage.getItem('ccp.autolock') ?? 120_000); } catch { return 120_000; } };
 
@@ -11,7 +12,7 @@ function ConnectionBar() {
   if (s.ws !== 'open') {
     // Several seconds without getting through: the phone can't reach the PC at all, so say why and offer the fix.
     if (s.downSince !== null && Date.now() - s.downSince > 8000) return <Unreachable onRetry={() => link?.retry()} />;
-    return <div className="bar warn" role="status" data-testid="conn">Reconnecting…</div>;
+    return <div className="bar warn" role="status" data-testid="conn"><span className="spin" /> Reconnecting…</div>;
   }
   if (!s.agentOnline) {
     // The relay answers (so the PC is reachable) but ccpocket's agent on it does not.
@@ -53,8 +54,8 @@ export function Shell() {
   return (
     <div className="app">
       <ConnectionBar />
-      {joins.length > 0 && !where.pathname.startsWith('/app/sharing') && <Link className="bar warn" to="/app/sharing" data-testid="join-bar">{joins[0]!.guest} asks to join {joins[0]!.projectName}. Tap to answer.</Link>}
-      {banner && <Link className="banner" to={`/app/p/${banner.projectId}?tab=terminal`} onClick={() => setBanner(null)} data-testid="banner">{banner.text}</Link>}
+      {joins.length > 0 && !where.pathname.startsWith('/app/sharing') && <Link className="bar join" to="/app/sharing" data-testid="join-bar"><IconUsers /> <span><b>{joins[0]!.guest}</b> asks to join {joins[0]!.projectName}. Tap to answer.</span></Link>}
+      {banner && <Link className="banner" to={`/app/p/${banner.projectId}?tab=terminal`} onClick={() => setBanner(null)} data-testid="banner"><span className="tile sm"><IconBell /></span><span className="grow">{banner.text}</span><IconChevron /></Link>}
       <div className="app-main"><Outlet /></div>
       <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}</div>
     </div>

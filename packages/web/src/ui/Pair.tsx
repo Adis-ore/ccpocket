@@ -5,6 +5,7 @@ import { fingerprintCode, parsePairHash } from '@ccpocket/shared';
 import { api } from '../lib/api';
 import { commitIdentity, createPendingKeys } from '../lib/identity';
 import { useStore } from '../lib/store';
+import { IconAlert, IconCheck, IconFinger, Logo } from './icons';
 
 const defaultName = () => {
   const ua = navigator.userAgent;
@@ -59,24 +60,29 @@ export function Pair() {
     setBusy(false);
   };
 
-  if (!link) return <main className="page"><h1>Invalid link</h1><p>Scan the QR code shown by <span className="mono">ccpocket pair</span> on your PC.</p></main>;
+  const at = step === 'intro' ? 0 : step === 'wait' ? 1 : 2;
+  if (!link) return <main className="page narrow center-col"><div className="tile big"><IconAlert /></div><h1>Invalid link</h1><p className="dim">Scan the QR code shown by <span className="mono">ccpocket pair</span> on your PC.</p></main>;
   return (
-    <main className="page stack">
-      <h1 style={{ fontSize: '1.6rem' }}>Link this phone</h1>
-      {step === 'intro' && <>
-        <p>You are linking this phone to <b>your PC</b> so you can watch and control Claude Code from here. Everything is end-to-end encrypted: the relay server only forwards scrambled data.</p>
-        <p className="dim small">Next your phone asks for your fingerprint or face to create a passkey. The passkey is your account; there is no email or password.</p>
-        <label className="small dim">Name for this phone</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} data-testid="phone-name" />
-        <button className="primary block" onClick={go} disabled={busy} data-testid="create-passkey">Create passkey and link</button>
-      </>}
-      {step === 'wait' && <>
-        <p>Check your PC terminal. It should ask: <b>Approve phone “{name}”?</b> Make sure it shows this code, then type <b>y</b>:</p>
+    <main className="page narrow stack">
+      <div className="brand"><Logo size={30} /><span>ccpocket</span></div>
+      <h1 className="display">Link this phone</h1>
+      <ol className="steps" aria-label="Steps">
+        {['Passkey', 'Confirm on PC', 'Done'].map((l, i) => <li key={l} className={i < at ? 'done' : i === at ? 'now' : ''}><span>{i < at ? <IconCheck /> : i + 1}</span>{l}</li>)}
+      </ol>
+      {step === 'intro' && <div className="card stack">
+        <p>You are linking this phone to <b>your PC</b>, so you can watch and steer Claude Code from here. Everything is end-to-end encrypted: the relay only forwards scrambled data.</p>
+        <p className="dim small">Next your phone asks for your fingerprint or face to make a passkey. The passkey is your account: no email, no password.</p>
+        <label className="field"><span className="dim xs">Name for this phone</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} data-testid="phone-name" /></label>
+        <button className="primary block lg" onClick={go} disabled={busy} data-testid="create-passkey"><IconFinger /> {busy ? 'Working…' : 'Create passkey and link'}</button>
+      </div>}
+      {step === 'wait' && <div className="card stack">
+        <p>Look at your PC terminal. It asks: <b>Approve phone “{name}”?</b> Check it shows this code, then type <b>y</b>.</p>
         <div className="code" data-testid="approval-code">{code}</div>
-        <p className="dim small">If the codes differ, do not approve.</p>
-      </>}
-      {step === 'done' && <p>Linked. Opening…</p>}
-      {err && <p role="alert" style={{ color: 'var(--bad)' }} data-testid="pair-error">{err}</p>}
+        <p className="dim small center-text">If the codes differ, do not approve.</p>
+      </div>}
+      {step === 'done' && <div className="card center-col"><div className="tile big ok"><IconCheck /></div><p>Linked. Opening…</p></div>}
+      {err && <p role="alert" className="err" data-testid="pair-error">{err}</p>}
     </main>
   );
 }

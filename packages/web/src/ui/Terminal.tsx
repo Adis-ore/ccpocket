@@ -62,7 +62,7 @@ export function TerminalTab({ projectId, shared }: { projectId: string; shared: 
   useEffect(() => {
     const el = host.current!;
     const size = Number((() => { try { return localStorage.getItem('ccp.termfont'); } catch { return null; } })() ?? 13);
-    const term = new XTerm({ fontSize: size >= 10 && size <= 22 ? size : 13, cursorBlink: false, disableStdin: true, scrollback: 5000, theme: { background: '#000000' }, fontFamily: 'ui-monospace, Menlo, Consolas, monospace' });
+    const term = new XTerm({ fontSize: size >= 10 && size <= 22 ? size : 13, cursorBlink: false, disableStdin: true, scrollback: 5000, theme: { background: '#07080d', foreground: '#e6e5f0', cursor: '#8b7cff', selectionBackground: '#8b7cff55' }, fontFamily: 'ui-monospace, Menlo, Consolas, monospace' });
     const fit = new FitAddon();
     term.loadAddon(fit); term.open(el); fit.fit();
     termRef.current = term;
@@ -99,11 +99,11 @@ export function TerminalTab({ projectId, shared }: { projectId: string; shared: 
 
   return (
     <>
-      {shared && <div className="warnbox" data-testid="shared-warning">This session may also be active in VS Code. Both can type, so outputs may interleave.</div>}
+      {shared && <div className="note" data-testid="shared-warning">This session may also be open in VS Code. Both can type, so output may interleave.</div>}
       <div className="term-wrap">
         <div ref={host} className="term-host" data-testid="terminal" />
         {away && <button className="term-latest" onClick={() => { stopRef.current(); termRef.current?.scrollToBottom(); }} data-testid="latest"><IconDown /> Latest</button>}
-        {ended && <button className="term-latest" style={{ left: 10, right: 'auto' }} onClick={() => void send({ t: 'term.open', projectId, cols: termRef.current?.cols ?? 80, rows: termRef.current?.rows ?? 24 })}>Restart Claude</button>}
+        {ended && <button className="term-latest restart" onClick={() => void send({ t: 'term.open', projectId, cols: termRef.current?.cols ?? 80, rows: termRef.current?.rows ?? 24 })}>Restart Claude</button>}
       </div>
       <div className="dock">
         <div className="keys" role="toolbar" aria-label="Quick keys">
@@ -118,9 +118,9 @@ export function TerminalTab({ projectId, shared }: { projectId: string; shared: 
           </div>
         )}
         <div className="composer">
-          <button className={showReplies ? 'primary' : ''} onClick={() => setShowReplies((v) => !v)} aria-label="Quick replies" aria-pressed={showReplies} data-testid="replies-toggle"><IconBolt /></button>
+          <button className={`bolt ${showReplies ? 'on' : ''}`} onClick={() => setShowReplies((v) => !v)} aria-label="Quick replies" aria-pressed={showReplies} data-testid="replies-toggle"><IconBolt /></button>
           <textarea ref={area} rows={1} placeholder="Message Claude…" value={text} onChange={(e) => setText(e.target.value)} data-testid="prompt" />
-          <button className="primary" onClick={submit} disabled={!text.trim()} aria-label="Send" data-testid="send"><IconSend /></button>
+          <button className="primary send" onClick={submit} disabled={!text.trim()} aria-label="Send" data-testid="send"><IconSend /></button>
         </div>
       </div>
     </>

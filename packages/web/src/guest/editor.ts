@@ -37,7 +37,7 @@ const theme = EditorView.theme({
   '.cm-content': { caretColor: VIOLET },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: VIOLET },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: '#8b7cff44' },
-  '.cm-gutters': { backgroundColor: '#141623', color: '#6c6f88', border: 'none', borderRight: '1px solid #2a2e44' },
+  '.cm-gutters': { backgroundColor: 'transparent', color: '#5d5f75', border: 'none', borderRight: '1px solid #20222c' },
   '.cm-activeLine': { backgroundColor: '#ffffff07' },
   '.cm-activeLineGutter': { backgroundColor: '#ffffff07', color: '#9a9db3' },
   '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': { backgroundColor: '#4fd1c533', outline: 'none' },

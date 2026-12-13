@@ -32,7 +32,15 @@ The **agent** runs the real `claude` command in a pseudo-terminal per project. T
 
 ## Install
 
-From source (until the npm package is published):
+With npm (once the package is published; see [docs/publishing.md](docs/publishing.md)):
+
+```bash
+npx ccpocket@latest init
+```
+
+`init` installs ccpocket globally first, so the background service keeps working after npx's temporary copy is gone. Only want to share projects, no phone? `ccpocket init --no-pair`.
+
+From source:
 
 ```bash
 git clone https://github.com/Adis-ore/ccpocket.git

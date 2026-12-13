@@ -1,8 +1,8 @@
 - [ ] M8: `init --local-relay` (start bundled relay service on 127.0.0.1, `tailscale serve`, publicUrl), `doctor` tailscale checks, relay as a second service unit.
-- [ ] init should install the app into a stable path (~/.ccpocket/app) so hook/service paths survive `npx` cache cleaning (needs a published package).
+- [x] `init` from npx installs the package globally first, so hook/service paths survive npx cache cleaning (unit-tested; check for real after the first publish).
 - [ ] Windows: claude is a .cmd shim; terminal spawn uses `cmd.exe /c`; untested on Windows.
 - [ ] Relay autostart on Windows (Task Scheduler) and macOS (launchd) is now wired (node `--env-file`, unit-tested specs) but untested on real Windows/macOS.
-- [ ] Publishing: `npm run pack:npm` assembles the package (tested from a tarball). Remaining: `npm publish`, then set NPM_PUBLISHED in website/src/content.ts.
+- [ ] Publishing: the name is in ccpocket.config.json (`npmPackage`; "ccpocket" was free on npm on 2026-12-13). `release.yml` publishes with provenance when a v*.*.* tag is pushed. Remaining: set up the npm trusted publisher, push the first tag, then set NPM_PUBLISHED in website/src/content.ts. See docs/publishing.md.
 - [ ] Real reboot test (needs the author's PC), real phone test, Docker image build, Windows run: see docs/manual-test.md.
 - [ ] Usage limits: check on a real limit that the `StopFailure` hook's `last_assistant_message` carries the reset time ("resets 3:45pm"). If it does not, ccpocket waits the 5-hour default; read the time from the terminal output as a fallback.
 - [ ] Usage limits: the limit state is in memory only. Persist it if terminals ever survive an agent restart.

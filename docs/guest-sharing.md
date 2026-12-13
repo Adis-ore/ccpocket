@@ -2,6 +2,15 @@
 
 `ccpocket share` lets someone else work on a **copy** of one project for a few hours, in their own browser, with no account and nothing to install. They never get your real folder, Claude, git, your phone app or anything else on your PC. When the share ends, their changes come back to you as a patch you review. Nothing is ever applied by itself.
 
+## A friend shares their project with you
+You need only a browser. Your friend:
+1. installs ccpocket and runs `ccpocket init --no-pair` (or plain `init` to also use the phone app), and allows Tailscale Funnel once (below);
+2. runs `ccpocket share ~/code/their-app --guest "<your name>" --mode edit` (`edit+run` adds a sandboxed terminal if they have Docker or Podman);
+3. sends you the invite link and, in a second message, the one-time code;
+4. types `y` when ccpocket asks to let you in.
+
+You open the link, type the code, and edit in the browser: a file tree, an editor with highlighting and, with `edit+run`, a terminal. You work in a copy of their last commit. When the share ends, your friend reviews your changes (`ccpocket share review <id>`) and applies them to a new branch. You cannot run their Claude Code, and the sandbox terminal has no internet unless they share with `--network`.
+
 ## Before your first share
 - **Tailscale Funnel** (free) carries the guest's browser to your PC. Allow it once: in the Tailscale admin console open *Access controls* and add the `funnel` node attribute for this PC. ccpocket turns Funnel on (port 8443) only while a share is running. It never runs Funnel for your own phone app; that stays private on your tailnet.
 - **Docker or Podman** is only needed for the `edit+run` role (a terminal for the guest). The first time, ccpocket offers to build a small sandbox image (`ccpocket-sandbox:1`: Node 22 on Alpine with git and bash, about 200 MB). Without Docker or Podman you can still share `read-only` and `edit`.

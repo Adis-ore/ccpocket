@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PluginInfo } from '@ccpocket/shared';
 import { newReqId, useStore } from '../lib/store';
+import { IconPlug } from './icons';
 
 type Action = PluginInfo['actions'][number];
 
@@ -39,18 +40,17 @@ export function Plugins() {
     <>
       {plugins.map((p) => (
         <section key={p.id} className="card plugin" data-testid={`plugin-${p.id}`}>
-          <b>{p.name}</b>
-          {p.description && <div className="dim small">{p.description}</div>}
-          <div className="row" style={{ marginTop: 8 }}>
+          <div className="row nowrap"><span className="tile sm"><IconPlug /></span><div className="grow"><b>{p.name}</b>{p.description && <div className="dim xs">{p.description}</div>}</div></div>
+          <div className="row">
             {p.actions.map((a) => (
               <button key={a.id} className={open?.plugin === p.id && open.action.id === a.id ? 'primary' : ''} onClick={() => { setOpen({ plugin: p.id, action: a }); setValues({}); }} data-testid={`plugin-${p.id}-${a.id}`}>{a.label}</button>
             ))}
           </div>
           {open?.plugin === p.id && (
-            <form className="stack" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); void run(); }}>
+            <form className="stack" onSubmit={(e) => { e.preventDefault(); void run(); }}>
               {open.action.description && <div className="dim small">{open.action.description}</div>}
               {open.action.fields.map((f) => (
-                <label key={f.name} className="small">{f.label}{f.required ? ' *' : ''}
+                <label key={f.name} className="field"><span className="dim xs">{f.label}{f.required ? ' *' : ''}</span>
                   {f.kind === 'textarea'
                     ? <textarea rows={4} placeholder={f.placeholder} value={values[f.name] ?? ''} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} data-testid={`plugin-field-${f.name}`} />
                     : <input placeholder={f.placeholder} value={values[f.name] ?? ''} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} data-testid={`plugin-field-${f.name}`} />}

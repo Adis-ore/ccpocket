@@ -10,7 +10,7 @@ function png(size, pixel) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
-const BG = [15, 17, 21], FG = [217, 119, 87];
+const BG = [12, 13, 20], FG = [139, 124, 255], CUR = [79, 209, 197]; // ink, violet, aqua
 const distSeg = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay; const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
 function icon({ maskable }) {
   const pad = maskable ? 0 : 0.0, radius = maskable ? 0 : 0.22, scale = maskable ? 0.8 : 1;
@@ -21,12 +21,13 @@ function icon({ maskable }) {
     if (!inside) return [0, 0, 0, 0];
     const x = (u - 0.5) / scale + 0.5, y = (v - 0.5) / scale + 0.5; void pad;
     const w = 0.055;
-    const hit = distSeg(x, y, 0.3, 0.33, 0.5, 0.5) < w || distSeg(x, y, 0.5, 0.5, 0.3, 0.67) < w || (x > 0.55 && x < 0.72 && Math.abs(y - 0.68) < w);
+    if (x > 0.55 && x < 0.72 && Math.abs(y - 0.68) < w) return [...CUR, 255];
+    const hit = distSeg(x, y, 0.3, 0.33, 0.5, 0.5) < w || distSeg(x, y, 0.5, 0.5, 0.3, 0.67) < w;
     return hit ? [...FG, 255] : [...BG, 255];
   };
 }
 mkdirSync(new URL('../packages/web/public/', import.meta.url), { recursive: true });
 const out = (name, size, opts) => writeFileSync(new URL(`../packages/web/public/${name}`, import.meta.url), png(size, icon(opts)));
 out('icon-192.png', 192, {}); out('icon-512.png', 512, {}); out('icon-maskable-512.png', 512, { maskable: true }); out('apple-touch-icon.png', 180, { maskable: true });
-writeFileSync(new URL('../packages/web/public/favicon.svg', import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0f1115"/><path d="M30 33 50 50 30 67" fill="none" stroke="#d97757" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><rect x="55" y="63" width="17" height="11" rx="3" fill="#d97757"/></svg>`);
+writeFileSync(new URL('../packages/web/public/favicon.svg', import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0c0d14"/><path d="M30 33 50 50 30 67" fill="none" stroke="#8b7cff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><rect x="55" y="63" width="17" height="11" rx="3" fill="#4fd1c5"/></svg>`);
 console.log('icons written');

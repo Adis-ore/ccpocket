@@ -11,7 +11,7 @@ export default defineConfig({
       injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg}'] },
       manifest: {
         name: 'ccpocket', short_name: 'ccpocket', description: 'Control Claude Code on your PC from your phone',
-        start_url: '/app', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#0a0b10', theme_color: '#0a0b10',
+        start_url: '/app', scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#0c0d14', theme_color: '#0c0d14',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

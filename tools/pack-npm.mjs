@@ -1,4 +1,4 @@
-// Assemble the publishable `ccpocket` npm package in ./dist-npm from the built workspaces.
+// Assemble the publishable npm package (name and command from ccpocket.config.json) in ./dist-npm from the built workspaces.
 // Layout mirrors the monorepo so the agent finds the relay, web app and VS Code extension by relative path:
 //   agent/dist/cli.js   server/dist/main.js   web/dist/   web/dist-guest/   agent/assets/ccpocket.vsix
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
@@ -20,12 +20,14 @@ chmodSync(resolve(out, 'agent/dist/cli.js'), 0o755);
 for (const f of ['LICENSE', 'README.md']) cpSync(resolve(root, f), resolve(out, f));
 
 const rootPkg = j('package.json');
-const version = process.env.CCPOCKET_VERSION ?? '0.1.0';
+const brand = j('ccpocket.config.json');
+const version = (process.env.CCPOCKET_VERSION ?? '0.1.0').replace(/^v/, '');
+if (!/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(version)) { console.error(`Not a version: ${version}`); process.exit(1); }
 const dependencies = { ...j('packages/agent/package.json').dependencies, ...j('packages/server/package.json').dependencies };
 delete dependencies['@ccpocket/shared']; // bundled into the dist files
 const pkg = {
-  name: 'ccpocket', version, description: rootPkg.description, license: 'MIT', type: 'module',
-  bin: { ccpocket: 'agent/dist/cli.js' },
+  name: brand.npmPackage, version, description: rootPkg.description, license: 'MIT', type: 'module',
+  bin: { [brand.command]: 'agent/dist/cli.js' },
   files: ['agent', 'server', 'web', 'LICENSE', 'README.md'],
   engines: { node: '>=22' },
   repository: rootPkg.repository, homepage: rootPkg.homepage, bugs: rootPkg.bugs,
@@ -35,4 +37,4 @@ const pkg = {
 writeFileSync(resolve(out, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
 // the agent reads its own version from ../package.json next to dist/
 writeFileSync(resolve(out, 'agent/package.json'), JSON.stringify({ name: 'ccpocket-agent', version, type: 'module' }) + '\n');
-console.log(`Packed ccpocket@${version} into ${out}`);
+console.log(`Packed ${brand.npmPackage}@${version} into ${out}`);
